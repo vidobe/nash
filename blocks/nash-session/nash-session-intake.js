@@ -529,7 +529,6 @@ export function mountIntake(block, {
   }
 
   const groupCount = (total, picked) => `${plural(total, 'solution')}${picked ? ` · ${picked} selected` : ''}`;
-  const scopeLabel = (count) => (count ? `Confirm ${plural(count, 'solution')}` : 'Pick at least one');
 
   function scopeCardHtml() {
     cardSeq += 1;
@@ -543,7 +542,10 @@ export function mountIntake(block, {
         <div class="nash-session-solution-groups">${groupsHtml(selected)}</div>
         <div class="nash-intake__card-foot nash-intake__scope-foot">
           <span class="nash-intake__count" aria-live="polite">${esc(selected.size ? listText(iv.scope.map(solutionName)) : 'Nothing selected')}</span>
-          <button type="button" class="nash-session-btn-primary" data-act="scope-confirm"${selected.size ? '' : ' disabled'}>${scopeLabel(selected.size)}</button>
+          <div class="nash-intake__scope-actions">
+            <button type="button" class="nash-session-btn-ghost" data-act="scope-confirm"${selected.size ? '' : ' disabled'}>${selected.size ? 'Add gap answers' : 'Pick at least one'}</button>
+            <button type="button" class="nash-session-btn-primary" data-act="scope-run"${selected.size ? '' : ' disabled'}>Run assessment now</button>
+          </div>
         </div>
       </div>`;
   }
@@ -795,7 +797,7 @@ export function mountIntake(block, {
     a.assessmentName = assessmentTitle({ ...a, assessmentName: '' });
   }
 
-  function confirmScope(card) {
+  function confirmScope(card, runNow = false) {
     const checked = [...card.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
     if (!checked.length) return;
     const first = !iv.scopeConfirmed;
@@ -813,6 +815,10 @@ export function mountIntake(block, {
     syncHead();
     queue(() => {
       postUser(esc(`Assess ${listText(scopeNames())}`));
+      if (runNow) {
+        run();
+        return;
+      }
       if (first) {
         startQuestions();
         return;
@@ -1422,8 +1428,12 @@ export function mountIntake(block, {
     const card = box.closest('.nash-intake__scope');
     const checked = [...card.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
     const confirm = card.querySelector('[data-act="scope-confirm"]');
-    confirm.textContent = scopeLabel(checked.length);
-    confirm.disabled = !checked.length;
+    const runBtn = card.querySelector('[data-act="scope-run"]');
+    if (confirm) {
+      confirm.textContent = checked.length ? 'Add gap answers' : 'Pick at least one';
+      confirm.disabled = !checked.length;
+    }
+    if (runBtn) runBtn.disabled = !checked.length;
     card.querySelector('.nash-intake__count').textContent = checked.length
       ? listText(checked.map(solutionName)) : 'Nothing selected';
     const group = box.closest('.nash-intake__group');
@@ -1482,7 +1492,10 @@ export function mountIntake(block, {
         break;
       }
       case 'scope-confirm':
-        confirmScope(card);
+        confirmScope(card, false);
+        break;
+      case 'scope-run':
+        confirmScope(card, true);
         break;
       case 'scope-change':
         queue(() => {

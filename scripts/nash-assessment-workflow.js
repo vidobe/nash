@@ -2,7 +2,9 @@ import {
   ASSESSMENT_CONTRACT_VERSION, finalizeRequirementRow, parseAssessmentResponse,
   sourceCitationEvidence, stripGateReferences, validateAssessmentView, validateRequirementRows,
 } from './nash-assessment-contract.js';
-import { buildRequirementReviewPrompt } from './nash-assessment-prompts.js';
+import {
+  buildRequirementReviewPrompt, buildUseCaseDeepDivePrompt,
+} from './nash-assessment-prompts.js';
 import { FIT_LEVELS, OFFER_LEVELS, applyAssessmentRubric } from './nash-rubric.js';
 import { latestGeneration, parseModelJson, syntaxCorrection } from './nash-model-json.js';
 import { solutionGuidanceText } from './nash-assessment-guidance.js';
@@ -86,12 +88,60 @@ export async function completedAnswer(stream, options) {
   return { answer, completion };
 }
 
+/** Normalizes and validates deep-dive use cases against the final evidence and manifest. */
+function normalizeDeepUseCases(payload, view, requirements = []) {
+  if (!Array.isArray(payload?.useCases) || !payload.useCases.length) return null;
+  const evidenceByKey = new Map(
+    (view.evidence || []).map((item) => [item.id.toLowerCase(), item.id]),
+  );
+  const reqByKey = new Map(requirements.map((row) => [String(row.id).toLowerCase(), row.id]));
+  const str = (value) => (typeof value === 'string' ? value.trim() : '');
+  const strList = (list) => (Array.isArray(list) ? list.map(str).filter(Boolean) : []);
+  const normalized = payload.useCases.map((raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = str(raw.name);
+    const journey = str(raw.journey);
+    const outcome = str(raw.outcome);
+    const proof = str(raw.proof);
+    if (!name || !journey || !outcome || !proof) return null;
+    const products = strList(raw.products);
+    const prerequisites = strList(raw.prerequisites);
+    const demoStoryline = strList(raw.demoStoryline);
+    const evidenceRefs = [...new Set(strList(raw.evidenceRefs)
+      .map((id) => evidenceByKey.get(id.toLowerCase()))
+      .filter(Boolean))];
+    const reqs = requirements.length
+      ? [...new Set(strList(raw.requirements)
+        .map((id) => reqByKey.get(id.toLowerCase()))
+        .filter(Boolean))]
+      : [];
+    if (requirements.length && !reqs.length) return null;
+    return {
+      name,
+      priority: str(raw.priority) || 'Core',
+      persona: str(raw.persona),
+      ...(str(raw.currentState) ? { currentState: str(raw.currentState) } : {}),
+      journey,
+      ...(str(raw.adobeAdvantage) ? { adobeAdvantage: str(raw.adobeAdvantage) } : {}),
+      ...(demoStoryline.length ? { demoStoryline } : {}),
+      products,
+      ...(str(raw.entitlement) ? { entitlement: str(raw.entitlement) } : {}),
+      requirements: reqs,
+      outcome,
+      proof,
+      prerequisites,
+      evidenceRefs,
+    };
+  }).filter(Boolean);
+  return normalized.length ? normalized : null;
+}
+
 export async function generateAssessment({
   stream, messages, requirements = [], onDelta, onThinking, onActivity,
   onProgress, onHeartbeat, onRetry, retryDelaysMs = [5000, 20000],
   reasoningEffort = 'medium', webSearch = true, onResponse, checkpoint, onCheckpoint,
-  integrityReview = true, sourceContext = '', solutionSlugs = [], skills = '',
-  trustBaseline = { evidence: [], sources: [] },
+  integrityReview = true, deepUseCases = false, sourceContext = '', solutionSlugs = [],
+  skills = '', trustBaseline = { evidence: [], sources: [] },
 }) {
   const baselineEvidence = trustBaseline?.evidence || [];
   const promptSha256 = await sha256(JSON.stringify(messages));
@@ -99,6 +149,7 @@ export async function generateAssessment({
     messages,
     requirements,
     integrityReview,
+    ...(deepUseCases ? { deepUseCases: true } : {}),
     sourceContext,
     solutionSlugs,
     skills,
@@ -382,6 +433,38 @@ Do not invent evidence or remove a source question. No research/tools and no pre
       promptSha256: await sha256(JSON.stringify(reviewMessages)),
     });
     rawResponses.push({ stage: 'integrity-review', text: review.answer });
+  }
+  if (deepUseCases) {
+    onProgress?.({ phase: 'use-cases' });
+    onActivity?.('Building deep use cases and demo storylines');
+    try {
+      const useCaseMessages = [{
+        role: 'user',
+        content: buildUseCaseDeepDivePrompt(finalView, { skills, requirements }),
+      }];
+      const deepResult = await request('use-cases', {
+        messages: useCaseMessages,
+        webSearch: false,
+        reasoningEffort,
+      });
+      const deepPayload = recorded('use-cases', (onRepair) => (
+        parseModelJson(deepResult.answer, { onRepair })));
+      const enriched = normalizeDeepUseCases(deepPayload, finalView, requirements);
+      if (enriched) {
+        finalView = { ...finalView, useCases: enriched };
+        remember('use-cases', deepResult);
+        stages.push({
+          stage: 'use-cases',
+          ...deepResult.completion,
+          fromCheckpoint: !!deepResult.fromCheckpoint,
+          rawSha256: await sha256(deepResult.answer),
+          promptSha256: await sha256(JSON.stringify(useCaseMessages)),
+        });
+        rawResponses.push({ stage: 'use-cases', text: deepResult.answer });
+      }
+    } catch {
+      // Keep the validated core use cases if the optional deep-dive pass fails.
+    }
   }
   finalView = pruneUnusedCitations(finalView);
   finalView.inputCoverage = {

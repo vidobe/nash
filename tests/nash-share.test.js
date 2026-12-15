@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildShareBrief } from '../scripts/nash-share.js';
+
+const SAMPLE = {
+  company: 'Acme Retail',
+  score: 78,
+  verdict: 'Go',
+  assessmentView: {
+    executive: {
+      headline: 'Strong AEM Sites + Assets fit for global relaunch',
+      conditions: ['Confirm ERP product-feed latency', 'Validate multi-brand governance model'],
+      nextAction: 'Schedule architecture workshop with VP Digital',
+    },
+    solutions: [
+      { product: 'Adobe Experience Manager Sites', selection: 'recommended' },
+      { product: 'Adobe Experience Manager Assets', selection: 'recommended' },
+      { product: 'Adobe Commerce', selection: 'alternative' },
+    ],
+    useCases: [
+      { name: 'Multi-brand campaign launch', outcome: 'Cut page launch from 3 weeks to 2 days' },
+      { name: 'Global DAM governance', outcome: 'Single approved asset library across 14 markets' },
+    ],
+  },
+};
+
+test('buildShareBrief formats Slack mrkdwn with verdict, stack, use cases, and link', () => {
+  const out = buildShareBrief(SAMPLE, {
+    format: 'slack',
+    url: 'https://main--nash--vidobe.aem.page/session?id=123',
+  });
+  assert.match(out, /\*Nash Qualification: Acme Retail\*/);
+  assert.match(out, /\*Verdict:\* Go \(78\/100\) — Strong AEM Sites \+ Assets fit/);
+  assert.match(out, /\*Recommended stack:\* Adobe Experience Manager Sites, Adobe Experience Manager Assets/);
+  assert.doesNotMatch(out, /Adobe Commerce/);
+  assert.match(out, /• Multi-brand campaign launch — Cut page launch from 3 weeks to 2 days/);
+  assert.match(out, /\*Key conditions \/ risks:\*/);
+  assert.match(out, /\*Next action:\* Schedule architecture workshop/);
+  assert.match(out, /<https:\/\/main--nash--vidobe\.aem\.page\/session\?id=123\|Open full Nash report>/);
+});
+
+test('buildShareBrief formats Teams markdown and handles qualitative/unscored assessments', () => {
+  const qualitative = {
+    company: 'Beta Bank',
+    verdict: 'Conditional-Go',
+    solutions: [{ name: 'Adobe Experience Manager Forms' }],
+    assessmentView: {
+      executive: { headline: 'Forms modernization looks viable pending security review' },
+      solutions: [],
+      useCases: [],
+    },
+  };
+  const out = buildShareBrief(qualitative, {
+    format: 'teams',
+    url: 'https://main--nash--vidobe.aem.page/session?id=456',
+  });
+  assert.match(out, /\*\*Nash Qualification: Beta Bank\*\*/);
+  assert.match(out, /\*\*Verdict:\*\* Conditional-Go — Forms modernization/);
+  assert.match(out, /\*\*Recommended stack:\*\* Adobe Experience Manager Forms/);
+  assert.match(out, /\[Open full Nash report\]\(https:\/\/main--nash--vidobe\.aem\.page\/session\?id=456\)/);
+});

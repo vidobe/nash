@@ -19,7 +19,7 @@ import {
 import {
   RUBRIC_METHOD, coverageShares, draftAgreement, functionalCoverage, ratingsWithoutEvidence,
 } from '../../scripts/nash-rubric.js';
-import { completedAnswer, fetchSkillsText, generateAssessment } from '../../scripts/nash-assessment-workflow.js';
+import { fetchSkillsText, generateAssessment } from '../../scripts/nash-assessment-workflow.js';
 import { fetchTrustBaseline, isTrustBaselineEvidence } from '../../scripts/nash-trust-baseline.js';
 import { assessmentScore, dimensionPercent } from '../../scripts/nash-scoring.js';
 import {
@@ -28,6 +28,7 @@ import {
 import { createGenerationProgress } from './nash-session-generation.js';
 import { intakeRecapHtml, mountIntake } from './nash-session-intake.js';
 import { INTAKE_VERSION, intakeInterviewText } from '../../scripts/nash-intake.js';
+import { buildShareBrief, copyText } from '../../scripts/nash-share.js';
 
 let previousResponseId = null;
 let current = null; // assessment being viewed in chat mode
@@ -80,6 +81,7 @@ const ICONS = {
   experiment: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.2l-5.3 8.6A2.1 2.1 0 0 0 6.5 21h11a2.1 2.1 0 0 0 1.8-3.2L14 9.2V3"/><path d="M8 15h8"/></svg>',
   plusadd: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
   rerun: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>',
+  share: '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
 };
 
 const EXPERIMENT_USER_EMAIL = 'vgabriel@adobe.com';
@@ -89,7 +91,6 @@ const TABS = [
   {
     tab: 'experiment', icon: 'experiment', label: 'Experimental report', experiment: true,
   },
-  { tab: 'decision', icon: 'quality', label: 'Decision quality' },
 ];
 
 function canViewReportExperiment() {
@@ -859,9 +860,8 @@ export async function extractFileText(file) {
   return '';
 }
 
-function setStatusDone(block) {
+function setStatusDone() {
   current.status = 'done';
-  renderDecisionPanelContent(block);
 }
 
 /* Rendered report HTML for the published DA page body. */
@@ -959,15 +959,75 @@ function headScoreHtml(a) {
           </div>`;
 }
 
-/* After a run, the header shows the new score and offers Re-run (a first run
-   started without either). */
+function headShareHtml(a) {
+  if (!(a.reportMarkdown || a.report || a.reportHtml)) return '';
+  return `<div class="nash-session-share">
+    <button type="button" class="nash-session-head-share" aria-haspopup="menu" aria-expanded="false" title="Share report link or copy brief for Slack / Teams">
+      ${ICONS.share}<span>Share</span>
+    </button>
+    <div class="nash-session-share-menu" role="menu" hidden>
+      <button type="button" class="nash-session-share-item" data-share="link" role="menuitem">Copy Nash link</button>
+      <button type="button" class="nash-session-share-item" data-share="slack" role="menuitem">Copy brief for Slack</button>
+      <button type="button" class="nash-session-share-item" data-share="teams" role="menuitem">Copy brief for Teams</button>
+    </div>
+  </div>`;
+}
+
+function wireShareActions(block) {
+  const wrap = block.querySelector('.nash-session-share');
+  if (!wrap || wrap.dataset.wired === 'true') return;
+  wrap.dataset.wired = 'true';
+  const toggle = wrap.querySelector('.nash-session-head-share');
+  const menu = wrap.querySelector('.nash-session-share-menu');
+  const close = () => {
+    if (!menu || !toggle) return;
+    menu.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+  };
+  const signal = renderBindings.get(block)?.signal;
+  toggle?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = menu.hidden;
+    menu.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }, { signal });
+  document.addEventListener('click', (event) => {
+    if (!wrap.contains(event.target)) close();
+  }, { signal });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  }, { signal });
+  wrap.querySelectorAll('.nash-session-share-item').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!current) return;
+      const mode = btn.dataset.share;
+      const url = current.publishedUrl || window.location.href;
+      let text = url;
+      if (mode === 'slack') text = buildShareBrief(current, { format: 'slack', url });
+      else if (mode === 'teams') text = buildShareBrief(current, { format: 'teams', url });
+      const ok = await copyText(text);
+      const label = toggle?.querySelector('span');
+      if (ok && label) {
+        const prev = label.textContent;
+        label.textContent = mode === 'link' ? 'Link copied' : 'Copied!';
+        window.setTimeout(() => { label.textContent = prev; }, 1800);
+      }
+      close();
+    }, { signal });
+  });
+}
+
+/* After a run, the header shows the new score and offers Share + Re-run (a first run
+   started without them). */
 function refreshHeadActions(block) {
   const actions = block.querySelector('.nash-session-assess-actions');
   if (!actions || !current) return;
+  actions.querySelector('.nash-session-share')?.remove();
   actions.querySelector('.nash-session-head-rerun')?.remove();
   actions.querySelector('.nash-session-qual-score')?.remove();
-  actions.insertAdjacentHTML('afterbegin', headRerunHtml(current));
+  actions.insertAdjacentHTML('afterbegin', `${headShareHtml(current)}${headRerunHtml(current)}`);
   actions.insertAdjacentHTML('beforeend', headScoreHtml(current));
+  wireShareActions(block);
   renderRerunState(block);
 }
 
@@ -1197,18 +1257,6 @@ function evidencePanelHtml(evidence) {
   </section>`;
 }
 
-const GALLERY_CARD_LAYOUT = ['w6 h2', 'w3 h2', 'w3 h2', 'w4 h2', 'w4 h2', 'w4 h2', 'w12 h2'];
-const GALLERY_ACCENTS = ['#ff594d', '#5ea1ff', '#f6b84a', '#8d82ff', '#3fcf9a', '#ff7f9d', '#53d17e'];
-const GALLERY_ICONS = [
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M22 12h-3M12 22v-3M2 12h3"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4h8v4a4 4 0 01-8 0V4zM8 6H4v2a4 4 0 004 4M16 6h4v2a4 4 0 01-4 4M12 12v5M8 21h8M9 17h6"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3L2.5 20h19L12 3z"/><path d="M12 9v5M12 17.5v.5"/></svg>',
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l1.5 5.5L19 9l-5.5 1.5L12 16l-1.5-5.5L5 9l5.5-1.5L12 2zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15zM5 14l.7 1.8 1.8.7-1.8.7L5 19l-.7-1.8-1.8-.7 1.8-.7L5 14z"/></svg>',
-];
-const GALLERY_ALL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
 function dimensionEvidenceHtml(dimension, evidence) {
   const byId = new Map((evidence || []).map((item) => [item.id.toLowerCase(), item]));
   const refs = dimension.detail?.evidenceRefs?.length
@@ -1323,9 +1371,19 @@ function requirementsAnalysisHtml(requirements, coverage, evidence, scoring) {
     </div>
     ${split ? split.bar : ''}
     ${fitted ? coverageBreakdownHtml(functional) : ''}
+    <div class="nash-session__req-toolbar" role="search">
+      <input type="search" class="nash-session__req-search" placeholder="Filter requirements by keyword, ID, or product…" aria-label="Filter requirements"/>
+      <div class="nash-session__req-filters" role="group" aria-label="Filter by status">
+        <button type="button" class="nash-session__req-chip active" data-req-filter="all">All (${requirements.length})</button>
+        ${counts.covered ? `<button type="button" class="nash-session__req-chip" data-req-filter="covered">Covered (${counts.covered})</button>` : ''}
+        ${counts.partial ? `<button type="button" class="nash-session__req-chip" data-req-filter="partial">Partial (${counts.partial})</button>` : ''}
+        ${counts.clarify ? `<button type="button" class="nash-session__req-chip" data-req-filter="clarify">Clarify (${counts.clarify})</button>` : ''}
+        ${counts.gap ? `<button type="button" class="nash-session__req-chip" data-req-filter="gap">Gap (${counts.gap})</button>` : ''}
+      </div>
+    </div>
     <div class="nash-session-analysis-table-wrap"><table>
       <thead><tr><th>ID</th><th>${fitted ? 'Fit' : 'Status'}</th><th>Requirement</th><th>Adobe response</th><th>Solution / deployment</th><th>${fitted ? 'Sources' : 'Validation'}</th></tr></thead>
-      <tbody>${requirements.map((item) => `<tr>
+      <tbody>${requirements.map((item) => `<tr data-req-status="${requirementStatusClass(item.status)}">
         <td>${escapeHtml(item.id || '—')}${item.priority ? `<small>Priority: ${escapeHtml(item.priority)}</small>` : ''}${item.sourceId && item.sourceId !== item.id ? `<small>Source ID: ${escapeHtml(item.sourceId)}</small>` : ''}</td>
         <td>${fitted ? fitCell(item) : `<span class="nash-session-coverage-status ${requirementStatusClass(item.status)}">${escapeHtml(item.status || 'Needs clarification')}</span>`}</td>
         <td><strong>${escapeHtml(item.requirement || '')}</strong>${item.category ? `<small>${escapeHtml(item.category)}</small>` : ''}${item.source ? `<small>${escapeHtml(item.source)}${item.sourceLocator ? ` · ${escapeHtml(item.sourceLocator)}` : ''}</small>` : ''}</td>
@@ -1507,35 +1565,105 @@ function dimensionReadingHtml(dimension, index, assessment) {
   </article>`;
 }
 
-function dimensionGalleryCard(dimension, index, confidence, unevidenced = new Set()) {
-  const layout = GALLERY_CARD_LAYOUT[index % GALLERY_CARD_LAYOUT.length];
-  const accent = GALLERY_ACCENTS[index % GALLERY_ACCENTS.length];
-  const pct = dimensionPercent(dimension);
-  const confidenceItem = (confidence || []).find(
-    (item) => item.dimension.toLowerCase() === dimension.dimension.toLowerCase(),
-  );
-  const rated = Number.isInteger(dimension.rating);
-  let value = pct === null ? 'Not scored' : `${pct}<span>/100</span>`;
-  let meta = confidenceItem?.level ? `${confidenceItem.level} confidence` : dimension.weight || 'Evidence-led review';
-  if (rated) {
-    value = `${dimension.rating}<span>/5</span>`;
-    meta = [dimension.max ? `${dimension.scored} of ${dimension.max} pts` : 'Upside',
-      unevidenced.has(dimension.dimension) ? 'No evidence yet'
-        : confidenceItem?.level && `${confidenceItem.level} confidence`].filter(Boolean).join(' · ');
-  }
-  return `<button type="button" class="nash-session-section-card ${layout}" style="--gallery-accent:${accent}" data-dimension-index="${index}">
-    <div class="nash-session-section-card-top">
-      <span class="nash-session-section-number">${String(index + 1).padStart(2, '0')}</span>
-      <span class="nash-session-section-label">Assessment dimension</span>
+function extractArchDiagramsHtml(markdown) {
+  if (!markdown) return '';
+  const blocks = [];
+  const archRe = /NASH_ARCH:[\s\S]*?NASH_ARCH_END/gi;
+  [...markdown.matchAll(archRe)].forEach((m) => blocks.push(m[0]));
+  const mermaidRe = /```mermaid\s*[\s\S]*?```/gi;
+  [...markdown.matchAll(mermaidRe)].forEach((m) => blocks.push(m[0]));
+  if (!blocks.length) return '';
+  return `<div class="nash-session__arch-diagrams">${renderReportMarkdown(blocks.join('\n\n'), { evidenceMarkers: false }, [])}</div>`;
+}
+
+function discoveryChecklistHtml(assessment) {
+  const details = assessment.assessmentView?.dimensionDetails || [];
+  const confidence = assessment.confidence || [];
+  const seen = new Set();
+  const questions = [];
+  const push = (text, dim) => {
+    const clean = String(text || '').trim();
+    if (!clean || /^none\b/i.test(clean)) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    questions.push({ text: clean, dim });
+  };
+  details.forEach((detail) => {
+    (detail.unknowns || []).forEach((item) => push(item, detail.dimension));
+  });
+  confidence.forEach((item) => {
+    if (item.scoreChanger) push(item.scoreChanger, item.dimension);
+  });
+  if (!questions.length) return '';
+  return `<section class="nash-session-special-analysis nash-session__discovery-checklist">
+    <div class="nash-session-analysis-head">
+      <div><span>Customer call prep</span><h3>Questions to validate next</h3></div>
     </div>
-    <h2>${escapeHtml(dimension.dimension)}</h2>
-    <p>${escapeHtml(dimension.notes || 'Open this dimension to review its evidence and full assessment content.')}</p>
-    <div class="nash-session-dimension-card-meta">
-      <strong${pct === null ? ' class="nash-session__unscored"' : ''} style="color:${pct === null ? 'var(--ink-40)' : dimColor(pct)}">${value}</strong>
-      <span>${escapeHtml(meta)}</span>
+    <ul class="nash-session__discovery-list">${questions.slice(0, 10).map((q) => `<li>
+      <strong>${escapeHtml(q.dim)}</strong>
+      <span>${escapeHtml(q.text)}</span>
+    </li>`).join('')}</ul>
+  </section>`;
+}
+
+function scorecardHtml(assessment, unevidenced = new Set()) {
+  const dimensions = assessment.dimensions || [];
+  if (!dimensions.length) return '';
+  const details = assessment.assessmentView?.dimensionDetails || [];
+  const confidenceList = assessment.confidence || [];
+  const rows = dimensions.map((dimension) => {
+    const detail = details.find(
+      (item) => item.dimension.toLowerCase() === dimension.dimension.toLowerCase(),
+    );
+    const confidence = confidenceList.find(
+      (item) => item.dimension.toLowerCase() === dimension.dimension.toLowerCase(),
+    );
+    const pct = dimensionPercent(dimension);
+    const rated = Number.isInteger(dimension.rating);
+    let scoreText = pct === null ? '—' : `${pct}%`;
+    if (rated) scoreText = `${dimension.rating}/5`;
+    const weightText = dimension.max ? `${dimension.scored}/${dimension.max} pts` : (dimension.weight || 'Upside');
+    const summaryText = detail?.verdict || dimension.notes || 'Expand to inspect reasoning and evidence.';
+    const strengths = detail?.strengths || [];
+    const gaps = detail?.gaps || [];
+    const rawUnknowns = confidence?.unknowns
+      ? String(confidence.unknowns).split(/;\s*/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const unknowns = detail?.unknowns?.length ? detail.unknowns : rawUnknowns;
+    const dimensionWithDetail = detail ? { ...dimension, detail } : dimension;
+    const noEv = unevidenced.has(dimension.dimension);
+    return `<details class="nash-session__score-row">
+      <summary class="nash-session__score-summary">
+        <span class="nash-session__score-name">
+          <strong>${escapeHtml(dimension.dimension)}</strong>
+          <small>${escapeHtml(weightText)}${noEv ? ' · No customer evidence yet' : ''}</small>
+        </span>
+        <span class="nash-session__score-note">${escapeHtml(summaryText)}</span>
+        <span class="nash-session__score-badge" style="color:${pct === null ? 'var(--ink-40)' : dimColor(pct)}">${escapeHtml(scoreText)}</span>
+      </summary>
+      <div class="nash-session__score-body">
+        ${detail?.summary ? `<p class="nash-session__score-lead">${escapeHtml(detail.summary)}</p>` : ''}
+        ${scoreBreakdownHtml(dimensionWithDetail, detail, assessment.evidence)}
+        ${strengths.length || gaps.length ? `<div class="nash-session-dimension-columns">
+          <div><h4>Why it fits</h4>${listItemsHtml(strengths, 'No strengths recorded yet.')}</div>
+          <div><h4>Risks &amp; gaps</h4>${listItemsHtml(gaps, 'No gaps recorded yet.')}</div>
+        </div>` : ''}
+        ${unknowns.length || confidence?.scoreChanger ? `<div class="nash-session__score-validate">
+          ${unknowns.length ? `<h4>Customer unknowns</h4>${listItemsHtml(unknowns, '')}` : ''}
+          ${confidence?.scoreChanger ? `<p><b>What would change this rating:</b> ${escapeHtml(confidence.scoreChanger)}</p>` : ''}
+        </div>` : ''}
+        <div class="nash-session-dimension-evidence">${dimensionEvidenceHtml(dimensionWithDetail, assessment.evidence)}</div>
+      </div>
+    </details>`;
+  }).join('');
+  return `<section class="nash-session__scorecard" aria-label="Qualification scorecard">
+    <div class="nash-session-overview-section-head">
+      <div><span>Qualification scorecard</span><h2>Dimension breakdown</h2></div>
+      <p>Expand any row for rubric rationale, strengths, risks, and cited evidence.</p>
     </div>
-    <span class="nash-session-section-open">View dimension &rarr;</span>
-  </button>`;
+    <div class="nash-session__score-list">${rows}</div>
+  </section>`;
 }
 
 function contextItems(context, key) {
@@ -1667,22 +1795,44 @@ function valueMappingsHtml(mappings) {
 
 function useCaseCardsHtml(useCases, evidence) {
   if (!Array.isArray(useCases) || !useCases.length) return '';
-  return `<div class="nash-session-use-case-grid">${useCases.map((item, index) => `<article>
-    <div><span>Use case ${String(index + 1).padStart(2, '0')}</span>${item.priority ? `<b>${escapeHtml(item.priority)}</b>` : ''}</div>
+  return `<div class="nash-session-use-case-grid">${useCases.map((item, index) => {
+    let journeyHtml = '';
+    if (item.currentState) {
+      journeyHtml = `<div class="nash-session__use-case-compare">
+      <div><strong>Today</strong><p>${escapeHtml(item.currentState)}</p></div>
+      ${item.journey ? `<div><strong>With Adobe</strong><p>${escapeHtml(item.journey)}</p></div>` : ''}
+    </div>`;
+    } else if (item.journey) {
+      journeyHtml = `<p>${escapeHtml(item.journey)}</p>`;
+    }
+    return `<article class="nash-session__use-case-card">
+    <div class="nash-session__use-case-top">
+      <span>Use case ${String(index + 1).padStart(2, '0')}</span>
+      <div class="nash-session__use-case-tags">
+        ${item.entitlement ? `<em class="nash-session__use-case-entitlement">${escapeHtml(item.entitlement)}</em>` : ''}
+        ${item.priority ? `<b>${escapeHtml(item.priority)}</b>` : ''}
+      </div>
+    </div>
     <h3>${escapeHtml(item.name || '')}</h3>
     ${item.persona ? `<small class="nash-session__use-case-persona">${escapeHtml(item.persona)}</small>` : ''}
-    ${item.journey ? `<p>${escapeHtml(item.journey)}</p>` : ''}
+    ${journeyHtml}
+    ${item.adobeAdvantage ? `<p class="nash-session__use-case-advantage"><b>Why Adobe wins here:</b> ${escapeHtml(item.adobeAdvantage)}</p>` : ''}
+    ${Array.isArray(item.demoStoryline) && item.demoStoryline.length ? `<div class="nash-session__demo-storyline">
+      <strong>Demo storyline</strong>
+      <ol>${item.demoStoryline.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+    </div>` : ''}
     ${Array.isArray(item.products) && item.products.length
     ? `<ul>${item.products.map((product) => `<li>${escapeHtml(product)}</li>`).join('')}</ul>` : ''}
-    ${item.outcome ? `<strong>${escapeHtml(item.outcome)}</strong>` : ''}
+    ${item.outcome ? `<strong class="nash-session__use-case-outcome">${escapeHtml(item.outcome)}</strong>` : ''}
     ${item.proof ? `<small>Proof needed: ${escapeHtml(item.proof)}</small>` : ''}
     ${item.requirements?.length || item.prerequisites?.length || item.evidenceRefs?.length ? `<details class="nash-session__use-case-details">
-      <summary>Requirements and prerequisites</summary>
+      <summary>Requirements, prerequisites &amp; sources</summary>
       ${item.requirements?.length ? `<p><b>Requirements:</b> ${escapeHtml(item.requirements.join(', '))}</p>` : ''}
-      ${item.prerequisites?.length ? `<p>${escapeHtml(item.prerequisites.join('; '))}</p>` : ''}
+      ${item.prerequisites?.length ? `<p><b>Prerequisites:</b> ${escapeHtml(item.prerequisites.join('; '))}</p>` : ''}
       ${item.evidenceRefs?.length ? scoreEvidenceHtml(item.evidenceRefs, evidence) : ''}
     </details>` : ''}
-  </article>`).join('')}</div>`;
+  </article>`;
+  }).join('')}</div>`;
 }
 
 /* How the overall score was produced, so the number is never a black box. */
@@ -1762,7 +1912,8 @@ function assessmentOverviewHtml(a) {
   </div>`;
 }
 
-/* Gallery preview of the stable report, shared by Assessment and DA content. */
+/* Single-scroll 5-section report: Verdict -> Architecture -> Use Cases ->
+   Competitive & Play -> Requirements -> Collapsed Sources & Gates drawer. */
 function daPreviewHtml(a) {
   const sections = splitReportSections(a.reportMarkdown);
   const assessment = {
@@ -1772,115 +1923,195 @@ function daPreviewHtml(a) {
         sections.map((section) => [sectionLabel(section.title), section.md]),
       )),
   };
-  const dimensions = a.dimensions || [];
-  const unevidenced = new Set(ratingsWithoutEvidence(assessment.assessmentView)
-    .map((item) => item.dimension));
-  const dimensionButtons = dimensions.map((dimension, index) => {
-    const accent = GALLERY_ACCENTS[index % GALLERY_ACCENTS.length];
-    const icon = GALLERY_ICONS[index % GALLERY_ICONS.length];
-    return `<button type="button" class="nash-session-dimension-filter" style="--gallery-accent:${accent}" data-dimension-index="${index}" aria-pressed="false">
-      <i>${icon}</i><span>${escapeHtml(dimension.dimension)}</span>
-    </button>`;
-  }).join('');
-  return `<div class="nash-session-qual nash-session-assessment-gallery">
+  const view = assessment.assessmentView || {};
+  const executive = view.executive || {};
+  const architecture = view.architecture || {};
+  const objectives = contextItems(assessment.context, 'objectives');
+  const challenges = contextItems(assessment.context, 'challenges');
+  const contextList = (items) => (items.length
+    ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+    : '<p class="nash-session-gallery-empty">Not established in the available evidence.</p>');
+  const solutionNames = solutionsLabel(assessment);
+  const headline = executive.headline || 'Assessment summary';
+  const summary = executive.summary || '';
+  const conditions = Array.isArray(executive.conditions) ? executive.conditions : [];
+  const nextAction = executive.nextAction || '';
+  const verdict = assessment.verdict
+    || (typeof assessment.score === 'number' ? verdictFor(assessment.score).label : '');
+  const useCases = Array.isArray(view.useCases) ? view.useCases : [];
+  const structuredSolutions = Array.isArray(view.solutions) ? view.solutions : [];
+  const unevidenced = new Set(ratingsWithoutEvidence(view).map((item) => item.dimension));
+  const archDiagram = extractArchDiagramsHtml(assessment.reportMarkdown);
+  const reqHtml = requirementsAnalysisHtml(
+    view.requirements,
+    view.inputCoverage,
+    assessment.evidence,
+    view.scoring,
+  );
+  const compHtml = competitorAnalysisHtml(view.competitors);
+  const deliveryHtml = deliveryAnalysisHtml(view.deliveryPath);
+  const discoveryHtml = discoveryChecklistHtml(assessment);
+  const refsHtml = customerReferencesHtml(assessment);
+  const gateCount = view.verificationGates?.length || 0;
+  const sourceCount = assessment.evidence?.length || 0;
+
+  const navItems = [
+    { id: 'verdict', label: '1. Verdict & Score' },
+    { id: 'architecture', label: '2. Solution Rationale' },
+    { id: 'use-cases', label: '3. Use Cases & Demo' },
+    { id: 'play', label: '4. Competitive & Play' },
+    ...(reqHtml ? [{ id: 'requirements', label: `5. Requirements (${view.requirements.length})` }] : []),
+    { id: 'sources', label: `Sources & Gates (${sourceCount})` },
+  ];
+
+  return `<div class="nash-session-qual nash-session-assessment-gallery nash-session__single-scroll">
     <div class="nash-session-gallery-surface">
       <div class="nash-session-dimension-rail-wrap">
-        <nav class="nash-session-dimension-rail" aria-label="Score dimensions">
-          <button type="button" class="nash-session-dimension-filter active" style="--gallery-accent:#a7abb5" data-dimension-index="all" aria-pressed="true">
-            <i>${GALLERY_ALL_ICON}</i><span>Assessment overview</span>
-          </button>
-          ${dimensionButtons}
+        <nav class="nash-session-dimension-rail nash-session__jump-nav" aria-label="Report sections">
+          ${navItems.map((item, i) => `<button type="button" class="nash-session-dimension-filter${i === 0 ? ' active' : ''}" data-jump-target="${item.id}">
+            <span>${escapeHtml(item.label)}</span>
+          </button>`).join('')}
         </nav>
       </div>
-      <div class="nash-session-assessment-overview">
-        ${assessmentOverviewHtml(assessment)}
-        <div class="nash-session-overview-section-head nash-session-dimensions-head">
-          <div><span>Qualification scorecard</span><h2>Assessment dimensions</h2></div>
-          <p>Open a dimension for the reasons behind its conclusion, supporting evidence and relevant analysis.</p>
+      <div class="nash-session-assessment-overview nash-session-overview-content">
+        <div class="nash-session__section-anchor" data-section-id="verdict">
+          <section class="nash-session-executive-summary">
+            <span class="nash-session-overview-kicker">01 · Go / No-Go Verdict</span>
+            <h2>${escapeHtml(headline)}</h2>
+            ${summary ? `<p class="nash-session-executive-lead">${escapeHtml(summary)}</p>` : '<p class="nash-session-gallery-empty">No executive summary was recorded in this assessment.</p>'}
+            ${scoringNoteHtml(view)}
+            ${verdict || nextAction ? `<div class="nash-session-executive-decision">
+              ${verdict ? `<strong>${escapeHtml(verdict)}</strong>` : ''}
+              ${nextAction ? `<p><b>Next best action</b>${escapeHtml(nextAction)}</p>` : ''}
+            </div>` : ''}
+            ${conditions.length ? `<div class="nash-session-executive-conditions"><h3>Conditions &amp; deal-breakers to clear</h3>${listItemsHtml(conditions, '')}</div>` : ''}
+          </section>
+          <section class="nash-session-overview-context">
+            <div><h3>Customer objectives</h3>${contextList(objectives)}</div>
+            <div><h3>Biggest challenges</h3>${contextList(challenges)}</div>
+          </section>
+          ${scorecardHtml(assessment, unevidenced)}
         </div>
-        <div class="nash-session-section-gallery">
-          ${dimensions.map((dimension, index) => dimensionGalleryCard(dimension, index, a.confidence, unevidenced)).join('')}
+
+        <div class="nash-session__section-anchor" data-section-id="architecture">
+          <section class="nash-session-solution-rationale">
+            <span class="nash-session-overview-kicker">02 · Solution Rationale &amp; Architecture</span>
+            <h2>Recommended Adobe stack</h2>
+            ${architecture.headline || solutionNames ? `<p class="nash-session-solution-scope">${escapeHtml(architecture.headline || solutionNames)}</p>` : ''}
+            ${architecture.summary ? `<p class="nash-session__architecture-summary">${escapeHtml(architecture.summary)}</p>` : ''}
+            ${architecture.recommendation ? `<div class="nash-session-architecture-boundary"><b>${escapeHtml(architecture.status || 'Architecture recommendation')}</b><p>${escapeHtml(architecture.recommendation)}</p></div>` : ''}
+            ${archDiagram}
+            ${solutionCardsHtml(structuredSolutions) || `<p class="nash-session-gallery-empty">${structuredSolutions.length ? 'No component is marked as recommended. Review the selection information below.' : 'No product and deployment breakdown was recorded in this assessment.'}</p>`}
+            ${architectureOptionsHtml(structuredSolutions, 'conditional')}
+            ${legacyExceptionsHtml(architecture.legacyExceptions, assessment.evidence)}
+            ${valueMappingsHtml(view.valueMappings)}
+            ${view.architectureBoundary || structuredSolutions.some((item) => solutionSelection(item) === 'external') ? `<details class="nash-session__architecture-details">
+              <summary>Architecture boundaries &amp; customer-owned systems</summary>
+              ${view.architectureBoundary ? `<p class="nash-session__architecture-summary">${escapeHtml(view.architectureBoundary)}</p>` : ''}
+              ${architectureOptionsHtml(structuredSolutions, 'external')}
+            </details>` : ''}
+            ${architectureOptionsHtml(structuredSolutions, 'alternatives')}
+          </section>
         </div>
-        ${customerReferencesHtml(assessment)}
-        ${a.reportMarkdown ? `<details class="nash-session__source-analysis">
-          <summary>Original assessment analysis</summary>
-          <div class="nash-md">${renderReportMarkdown(a.reportMarkdown, { evidenceMarkers: false }, a.evidence || [])}</div>
-        </details>` : ''}
+
+        <div class="nash-session__section-anchor" data-section-id="use-cases">
+          <section class="nash-session-overview-use-cases">
+            <div class="nash-session-overview-section-head">
+              <div><span>03 · Use Cases &amp; Demo Storyline</span><h2>Priority use cases</h2></div>
+              <p>Customer journeys, why Adobe wins, and a step-by-step demo storyline for your next meeting.</p>
+            </div>
+            ${useCaseCardsHtml(useCases, assessment.evidence) || '<p class="nash-session-gallery-empty">No priority use cases were captured in this assessment.</p>'}
+          </section>
+        </div>
+
+        <div class="nash-session__section-anchor" data-section-id="play">
+          <section class="nash-session__play-section">
+            <div class="nash-session-overview-section-head">
+              <div><span>04 · Competitive &amp; Delivery Play</span><h2>How to win &amp; deliver</h2></div>
+              <p>Competitive proof points, phased rollout, customer call checklist, and shareable references.</p>
+            </div>
+            ${compHtml || '<p class="nash-session-gallery-empty">No named competitors were captured in this assessment.</p>'}
+            ${deliveryHtml}
+            ${discoveryHtml}
+            ${refsHtml}
+          </section>
+        </div>
+
+        ${reqHtml ? `<div class="nash-session__section-anchor" data-section-id="requirements">
+          <div class="nash-session-overview-section-head">
+            <div><span>05 · Requirements Matrix</span><h2>RFP / RFI traceability</h2></div>
+            <p>Filter by fit status or keyword to inspect every requirement and cited source.</p>
+          </div>
+          ${reqHtml}
+        </div>` : ''}
+
+        <div class="nash-session__section-anchor" data-section-id="sources">
+          <details class="nash-session__sources-drawer">
+            <summary>
+              <strong>Sources, verification gates &amp; confidence</strong>
+              <span>${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'}${gateCount ? ` · ${gateCount} verification ${gateCount === 1 ? 'gate' : 'gates'}` : ''}</span>
+            </summary>
+            ${decisionQualityHtml(assessment)}
+          </details>
+        </div>
       </div>
-      <div class="nash-session-dimension-readings">
-        ${dimensions.map((dimension, index) => dimensionReadingHtml(dimension, index, assessment)).join('')}
-      </div>
-      <footer class="nash-session-gallery-footer">
-        <span>Assessment overview</span>
-        <span>Open any dimension to review its reasoning and evidence</span>
-      </footer>
     </div>
   </div>`;
 }
 
+function wireRequirementsFilter(panel) {
+  const toolbar = panel?.querySelector('.nash-session__req-toolbar');
+  if (!toolbar || toolbar.dataset.wired === 'true') return;
+  toolbar.dataset.wired = 'true';
+  const search = toolbar.querySelector('.nash-session__req-search');
+  const chips = [...toolbar.querySelectorAll('.nash-session__req-chip')];
+  const rows = [...(toolbar.closest('.nash-session-special-analysis')?.querySelectorAll('tbody tr') || [])];
+  let activeFilter = 'all';
+  const apply = () => {
+    const query = (search?.value || '').trim().toLowerCase();
+    rows.forEach((row) => {
+      const statusOk = activeFilter === 'all' || row.dataset.reqStatus === activeFilter;
+      const textOk = !query || row.textContent.toLowerCase().includes(query);
+      row.hidden = !(statusOk && textOk);
+    });
+  };
+  chips.forEach((chip) => chip.addEventListener('click', () => {
+    activeFilter = chip.dataset.reqFilter || 'all';
+    chips.forEach((c) => c.classList.toggle('active', c === chip));
+    apply();
+  }));
+  search?.addEventListener('input', apply);
+}
+
 function wireQualificationPanel(panel) {
-  wireAssessmentGallery(panel);
+  const navButtons = [...(panel?.querySelectorAll('[data-jump-target]') || [])];
+  navButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      navButtons.forEach((b) => b.classList.toggle('active', b === button));
+      const id = button.dataset.jumpTarget;
+      const target = panel.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
+      if (id === 'sources') {
+        const drawer = target?.querySelector('.nash-session__sources-drawer');
+        if (drawer) drawer.open = true;
+      }
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  wireRequirementsFilter(panel);
   panel?.querySelectorAll('.nash-session-qtab').forEach((tab) => {
     tab.addEventListener('click', () => {
       panel.querySelectorAll('.nash-session-qtab').forEach((b) => b.classList.toggle('active', b === tab));
       panel.querySelectorAll('.nash-session-qpanel').forEach((p) => p.classList.toggle('active', p.dataset.qidx === tab.dataset.qidx));
     });
   });
-  // A scored dimension card jumps to the nav section that justifies its score.
-  panel?.querySelectorAll('.nash-session-sc-card[data-qsection]').forEach((card) => {
-    card.addEventListener('click', () => {
-      const label = card.dataset.qsection;
-      const tab = [...panel.querySelectorAll('.nash-session-qtab')]
-        .find((b) => b.querySelector('span')?.textContent === label);
-      tab?.click();
-    });
-  });
   wireEvidence(panel);
   panel?.querySelectorAll('.nash-session__gate-link').forEach((button) => {
     button.addEventListener('click', () => {
-      const block = panel.closest('.nash-session');
-      block?.querySelector('[data-tab="decision"]')?.click();
-      const target = block?.querySelector(`.nash-session__acceptance-gate[data-gate-id="${CSS.escape(button.dataset.gateId)}"]`);
+      const drawer = panel.querySelector('.nash-session__sources-drawer');
+      if (drawer) drawer.open = true;
+      const target = panel.querySelector(`.nash-session__acceptance-gate[data-gate-id="${CSS.escape(button.dataset.gateId)}"]`);
       target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'center' });
-    });
-  });
-}
-
-function wireAssessmentGallery(root) {
-  const gallery = root?.querySelector('.nash-session-assessment-gallery');
-  if (!gallery) return;
-  const filters = [...gallery.querySelectorAll('.nash-session-dimension-filter')];
-  const assessmentOverview = gallery.querySelector('.nash-session-assessment-overview');
-  const readings = [...gallery.querySelectorAll('.nash-session-dimension-readings .nash-session-dimension-reading')];
-  const footer = gallery.querySelector('.nash-session-gallery-footer');
-  filters.forEach((filter) => filter.addEventListener('click', () => {
-    filters.forEach((item) => {
-      const active = item === filter;
-      item.classList.toggle('active', active);
-      item.setAttribute('aria-pressed', String(active));
-    });
-    const all = filter.dataset.dimensionIndex === 'all';
-    assessmentOverview.hidden = !all;
-    readings.forEach((reading) => {
-      reading.hidden = all || reading.dataset.dimensionIndex !== filter.dataset.dimensionIndex;
-    });
-    footer.firstElementChild.textContent = all
-      ? 'Assessment overview'
-      : 'Dimension reading view';
-    footer.lastElementChild.textContent = all
-      ? 'Open any dimension to read its full assessment content'
-      : 'Return to All dimensions to see the section gallery';
-  }));
-
-  gallery.querySelectorAll('.nash-session-section-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      filters.find(
-        (filter) => filter.dataset.dimensionIndex === card.dataset.dimensionIndex,
-      )?.click();
-      readings.find(
-        (reading) => reading.dataset.dimensionIndex === card.dataset.dimensionIndex,
-      )?.scrollIntoView({ block: 'start' });
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   });
 }
@@ -1918,442 +2149,6 @@ function decisionQualityHtml(a) {
     ${confidencePanelHtml(a.confidence, a.evidence)}
     ${evidencePanelHtml(a.evidence)}
   </div>`;
-}
-
-function renderDecisionPanelContent(block) {
-  const panel = block.querySelector('.nash-session-panel[data-panel="decision"]');
-  if (!panel || !current) return;
-  panel.innerHTML = decisionQualityHtml(current);
-  wireEvidence(panel);
-}
-
-/* ── Sales content tab ─────────────────────────────────────────────
-   A sales-facing view: Fluffy drafts pillars, tracks, plays and a
-   sales rationale from the assessment; the analyst fills in stakeholders
-   and a Next-actions card list. Everything is stored on a.sales. */
-
-const SALES_ICONS = {
-  overview: SVG('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'),
-  pillars: SVG('<path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.6 7L12 17.8 5.8 21.2l1.6-7L2 9.5l7.1-.6z"/>'),
-  tracks: SVG('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/>'),
-  plays: SVG('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>'),
-  stakeholders: SVG('<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/><path d="M16 20a5 5 0 0 1 5-5"/>'),
-  rationale: SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>'),
-  actions: SVG('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
-};
-
-const SALES_SECTIONS = [
-  ['overview', 'Overview'],
-  ['pillars', 'Strategic pillars'],
-  ['tracks', 'Sales tracks & plays'],
-  ['stakeholders', 'Stakeholders'],
-  ['rationale', 'Rationale'],
-  ['actions', 'Next actions'],
-];
-
-const ACTION_TYPES = ['—', 'Business', 'IT', 'Partner'];
-const ACTION_STATUSES = ['Planned', 'In progress', 'Done'];
-
-const ACTION_TYPE_ICON = {
-  Business: SVG('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'),
-  IT: SVG('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>'),
-  Partner: SVG('<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2"/>'),
-  '—': SVG('<circle cx="12" cy="12" r="3"/>'),
-};
-
-function newActionId() {
-  return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function salesStakeholderRow(st, i) {
-  return `<div class="nash-sales-stk" data-i="${i}">
-    <input class="nash-sales-in nash-sales-stk-name" data-field="name" placeholder="Name" value="${escapeHtml(st.name || '')}"/>
-    <input class="nash-sales-in nash-sales-stk-role" data-field="role" placeholder="Role" value="${escapeHtml(st.role || '')}"/>
-    <input class="nash-sales-in nash-sales-stk-msg" data-field="message" placeholder="What resonates for them…" value="${escapeHtml(st.message || '')}"/>
-    <button class="nash-sales-rowdel" type="button" data-del-stk="${i}" aria-label="Remove">${ICONS.close}</button>
-  </div>`;
-}
-
-/* A read-only touchpoint record on the timeline; click it to edit in the popup. */
-function salesActionRow(act) {
-  const typeCls = { Business: 'biz', IT: 'it', Partner: 'partner' }[act.type] || 'na';
-  const statusCls = { 'In progress': 'prog', Done: 'done' }[act.status] || 'planned';
-  const icon = ACTION_TYPE_ICON[act.type] || ACTION_TYPE_ICON['—'];
-  const sub = [act.who, act.type && act.type !== '—' ? act.type : ''].filter(Boolean).map(escapeHtml).join(' · ');
-  return `<button type="button" class="nash-sales-tl-item ${typeCls} ${statusCls}" data-edit="${escapeHtml(act.id)}">
-    <div class="nash-sales-tlcard-top">
-      <span class="nash-sales-tlcard-ico" aria-hidden="true">${icon}</span>
-      <span class="nash-sales-tlcard-title">${escapeHtml(act.title || 'Untitled touchpoint')}</span>
-    </div>
-    ${sub ? `<div class="nash-sales-tlcard-sub">${sub}</div>` : ''}
-    <span class="nash-sales-tp-status">${escapeHtml(act.status || 'Planned')}</span>
-  </button>`;
-}
-
-/* The add/edit touchpoint popup markup (hidden until opened). */
-function salesTpModalHtml() {
-  return `<div class="nash-sales-tpmodal" hidden>
-    <div class="nash-sales-tpmodal-backdrop" data-tpclose></div>
-    <div class="nash-sales-tpmodal-card" role="dialog" aria-modal="true" aria-label="Touchpoint">
-      <h3 class="nash-sales-tpmodal-title">Touchpoint</h3>
-      <label class="nash-sales-field"><span>Title</span><input class="nash-sales-min" data-f="title" placeholder="What's the touchpoint?"/></label>
-      <div class="nash-sales-field-row">
-        <label class="nash-sales-field"><span>Who</span><input class="nash-sales-min" data-f="who" placeholder="Stakeholder(s)"/></label>
-        <label class="nash-sales-field"><span>Type</span><select class="nash-sales-msel" data-f="type">${ACTION_TYPES.map((t) => `<option value="${t}">${t}</option>`).join('')}</select></label>
-      </div>
-      <div class="nash-sales-field-row">
-        <label class="nash-sales-field"><span>When</span><input class="nash-sales-min" data-f="date" placeholder="e.g. Aug, Q3"/></label>
-        <label class="nash-sales-field"><span>Status</span><select class="nash-sales-msel" data-f="status">${ACTION_STATUSES.map((st) => `<option value="${st}">${st}</option>`).join('')}</select></label>
-      </div>
-      <div class="nash-sales-tpmodal-actions">
-        <button type="button" class="nash-sales-tpdel" hidden>Delete</button>
-        <span class="nash-sales-tpmodal-spacer"></span>
-        <button type="button" class="nash-sales-btn-ghost" data-tpclose>Cancel</button>
-        <button type="button" class="nash-sales-tpsave">Save</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-/* Horizontal timeline: one column per distinct "When", touchpoints stack in
-   their column. Adding a touchpoint drops a record onto the timeline. */
-function salesTimelineBoard(actions) {
-  if (!actions.length) {
-    return '<div class="nash-sales-board nash-sales-board-empty"><p class="nash-sales-empty">No touchpoints yet — add one below and set its “When” to place it on the timeline.</p></div>';
-  }
-  const order = [];
-  const buckets = new Map();
-  actions.forEach((act) => {
-    const key = (act.date || '').trim() || 'Unscheduled';
-    if (!buckets.has(key)) { buckets.set(key, []); order.push(key); }
-    buckets.get(key).push(act);
-  });
-  const cols = order.map((label) => `<div class="nash-sales-tlcol">
-      <div class="nash-sales-tlcol-h"><span class="nash-sales-tlcol-dot"></span>${escapeHtml(label)}</div>
-      <div class="nash-sales-tlcol-body">${buckets.get(label).map(salesActionRow).join('')}</div>
-    </div>`).join('');
-  return `<div class="nash-sales-board"><div class="nash-sales-board-track">${cols}</div></div>`;
-}
-
-function salesPanelHtml(a) {
-  if (!a.reportMarkdown && !a.report) {
-    return `<div class="nash-session-comingsoon">${SALES_ICONS.overview}
-      <p>Run the assessment first — the sales brief is generated from it.</p></div>`;
-  }
-  const s = a.sales || {};
-  const has = !!s.generatedAt;
-  const nav = SALES_SECTIONS.map(([key, label], i) => `<button type="button" class="nash-session-qtab${i === 0 ? ' active' : ''}" data-qidx="${i}" title="${label}">${SALES_ICONS[key]}<span>${label}</span></button>`).join('');
-
-  const empty = (what) => `<p class="nash-sales-empty">Generate the sales brief to draft ${what} from the assessment.</p>`;
-  const chip = (t) => `<span class="nash-sales-play">${escapeHtml(t)}</span>`;
-
-  const overviewLead = s.summary
-    ? escapeHtml(s.summary)
-    : 'Generate the sales brief for a plain-English summary of the opportunity — why Adobe fits, the pillars, tracks and plays. Attach the account plan first to make it richer.';
-  const v = verdictFor(a.score);
-  const highlights = has ? `<div class="nash-sales-hl">
-    ${typeof a.score === 'number' ? `<span class="nash-sales-hl-score" style="color:${dimColor(a.score)}">${a.score}<i>/100 fit</i></span>` : ''}
-    ${a.verdict || v.label ? `<span class="nash-session-verdict ${v.cls}">${escapeHtml(a.verdict || v.label)}</span>` : ''}
-    ${(s.pillars || []).map((p) => `<span class="nash-sales-hl-tag">${escapeHtml(p.name || '')}</span>`).join('')}
-  </div>` : '';
-  const allPlays = has ? [...new Set((s.tracks || []).flatMap((t) => t.plays || []))] : [];
-  const overview = `<div class="nash-sales-overview">
-    ${s.theme ? `<p class="nash-sales-theme">${escapeHtml(s.theme)}</p>` : ''}
-    <p class="nash-sales-lead">${overviewLead}</p>
-    ${highlights}
-    ${allPlays.length ? `<div class="nash-sales-ovsub"><span class="nash-sales-lbl">Adobe solutions in play</span><div class="nash-sales-plays">${allPlays.map(chip).join('')}</div></div>` : ''}
-  </div>`;
-
-  const pillars = has && s.pillars?.length
-    ? `<div class="nash-sales-pillars">${s.pillars.map((p) => `<div class="nash-sales-card nash-sales-pillar">
-        <b>${escapeHtml(p.name || '')}</b>
-        ${p.objective ? `<p class="nash-sales-pillar-obj"><span class="nash-sales-lbl">Objective / challenge</span>${escapeHtml(p.objective)}</p>` : ''}
-        ${(p.benefit || p.goal) ? `<p class="nash-sales-pillar-benefit"><span class="nash-sales-lbl accent">Adobe benefit</span>${escapeHtml(p.benefit || p.goal)}</p>` : ''}
-        ${(p.offerings || []).length ? `<div class="nash-sales-plays">${p.offerings.map(chip).join('')}</div>` : ''}
-      </div>`).join('')}</div>`
-    : empty('the customer’s strategic pillars');
-
-  const tracks = has && s.tracks?.length
-    ? s.tracks.map((t, i) => `<div class="nash-sales-card nash-sales-track">
-        <div class="nash-sales-track-top"><span class="nash-sales-tnum">${i + 1}</span>
-          <div><div class="nash-sales-tname">${escapeHtml(t.name || '')}</div><div class="nash-sales-tpos">${escapeHtml(t.positioning || '')}</div></div></div>
-        ${(t.plays || []).length ? `<div class="nash-sales-plays">${t.plays.map(chip).join('')}</div>` : ''}
-        ${(t.goals || []).length ? `<ul class="nash-sales-goals">${t.goals.map((g) => `<li>${escapeHtml(g)}</li>`).join('')}</ul>` : ''}
-        ${t.status ? `<div class="nash-sales-tstatus">${escapeHtml(t.status)}</div>` : ''}
-      </div>`).join('')
-    : empty('the sales tracks and the Adobe plays for each');
-
-  const stakeholders = `<div class="nash-sales-stk-list">${(s.stakeholders || []).map(salesStakeholderRow).join('')}</div>
-    <button class="nash-sales-add" type="button" data-add="stk">+ Add stakeholder</button>`;
-
-  const reportSecs = splitReportSections(a.reportMarkdown || '');
-  const reportRat = reportSecs.find((sec) => sectionLabel(sec.title) === 'Rationale');
-  const reportRatHtml = reportRat ? renderReportMarkdown(reportRat.md) : '';
-  let rationale;
-  if (has && s.rationale) {
-    rationale = `<div class="nash-md nash-sales-rationale">${renderMarkdown(s.rationale)}
-      ${reportRatHtml ? `<div class="nash-sales-subh"><span class="nash-sales-lbl">From the assessment — Solution Rationale</span></div>${reportRatHtml}` : ''}
-    </div>`;
-  } else if (reportRatHtml) {
-    rationale = `<div class="nash-md nash-sales-rationale">${reportRatHtml}</div>`;
-  } else {
-    rationale = empty('the exec summary, proposed solutions and why they fit');
-  }
-
-  const actions = `${salesTimelineBoard(s.nextActions || [])}
-    <button class="nash-sales-add" type="button" data-add="act">+ Add touchpoint</button>`;
-
-  const panels = [overview, pillars, tracks, stakeholders, rationale, actions]
-    .map((html, i) => `<div class="nash-session-qpanel${i === 0 ? ' active' : ''}" data-qidx="${i}">
-      <div class="nash-session-qcard"><h3 class="nash-session-qpanel-title">${SALES_SECTIONS[i][1]}</h3>${html}</div></div>`).join('');
-
-  const planName = s.planName ? escapeHtml(s.planName) : '';
-  return `<div class="nash-session-qual nash-sales">
-    <div class="nash-session-qual-head">
-      <div>
-        <div class="nash-session-qual-account">${escapeHtml(a.company || 'Sales content')}</div>
-        <div class="nash-session-qual-solution">Sales content · drafted from the assessment${planName ? ` + ${planName}` : ''}</div>
-      </div>
-      <div class="nash-sales-genwrap">
-        <label class="nash-sales-attach" title="Attach an account plan to enrich the brief">
-          <input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt" hidden/>
-          ${ICONS.plusadd || ICONS.plus || '+'}<span>${planName || 'Attach account plan'}</span>
-        </label>
-        <button class="nash-sales-gen" type="button">${has ? '↻ Regenerate brief' : '✦ Generate sales brief'}</button>
-      </div>
-    </div>
-    <div class="nash-session-qual-layout">
-      <nav class="nash-session-qual-nav">${nav}</nav>
-      <div class="nash-session-qual-panels">${panels}</div>
-    </div>
-    ${salesTpModalHtml()}
-  </div>`;
-}
-
-/* Read the editable stakeholder rows back into a.sales (touchpoints are edited
-   through the popup, not inline). */
-function collectSales(panel) {
-  const stakeholders = [...panel.querySelectorAll('.nash-sales-stk')].map((row) => ({
-    name: row.querySelector('[data-field="name"]').value.trim(),
-    role: row.querySelector('[data-field="role"]').value.trim(),
-    message: row.querySelector('[data-field="message"]').value.trim(),
-  })).filter((st) => st.name || st.role || st.message);
-  current.sales = { ...(current.sales || {}), stakeholders };
-  persist(current);
-}
-
-function renderSalesContent(block) {
-  const panel = block.querySelector('.nash-session-panel[data-panel="sales"]');
-  if (!panel || !current) return;
-  const active = panel.querySelector('.nash-session-qtab.active')?.dataset.qidx;
-  panel.innerHTML = salesPanelHtml(current);
-  wireSalesPanel(block);
-  if (active) panel.querySelector(`.nash-session-qtab[data-qidx="${active}"]`)?.click();
-}
-
-function wireSalesPanel(block) {
-  const panel = block.querySelector('.nash-session-panel[data-panel="sales"]');
-  if (!panel) return;
-
-  panel.querySelectorAll('.nash-session-qtab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      panel.querySelectorAll('.nash-session-qtab').forEach((b) => b.classList.toggle('active', b === tab));
-      panel.querySelectorAll('.nash-session-qpanel').forEach((p) => p.classList.toggle('active', p.dataset.qidx === tab.dataset.qidx));
-    });
-  });
-
-  panel.querySelector('.nash-sales-gen')?.addEventListener('click', () => generateSalesBrief(block));
-
-  // Attach an account plan — its text enriches the generated brief.
-  panel.querySelector('.nash-sales-attach input')?.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const text = await extractFileText(file);
-    current.sales = { ...(current.sales || {}), planName: file.name, planText: text };
-    persist(current);
-    renderSalesContent(block);
-  });
-
-  // Add stakeholder (inline); add touchpoint opens the popup.
-  panel.querySelectorAll('[data-add]').forEach((btn) => btn.addEventListener('click', () => {
-    current.sales = current.sales || {};
-    if (btn.dataset.add === 'stk') {
-      current.sales.stakeholders = [...(current.sales.stakeholders || []), { name: '', role: '', message: '' }];
-      persist(current);
-      renderSalesContent(block);
-    } else {
-      openTpModal(panel, null);
-    }
-  }));
-
-  panel.querySelectorAll('[data-del-stk]').forEach((btn) => btn.addEventListener('click', () => {
-    collectSales(panel);
-    current.sales.stakeholders.splice(Number(btn.dataset.delStk), 1);
-    persist(current);
-    renderSalesContent(block);
-  }));
-
-  // Click a timeline record to edit it in the popup.
-  panel.querySelectorAll('.nash-sales-tl-item[data-edit]').forEach((card) => card.addEventListener('click', () => {
-    const act = (current.sales?.nextActions || []).find((a) => a.id === card.dataset.edit);
-    if (act) openTpModal(panel, act);
-  }));
-
-  wireTpModal(block, panel);
-
-  panel.querySelectorAll('.nash-sales-stk .nash-sales-in').forEach((el) => {
-    el.addEventListener('blur', () => collectSales(panel));
-    el.addEventListener('change', () => collectSales(panel));
-  });
-}
-
-/* Open the touchpoint popup; act === null adds a new one. */
-function openTpModal(panel, act) {
-  const modal = panel.querySelector('.nash-sales-tpmodal');
-  if (!modal) return;
-  modal.dataset.editing = act?.id || '';
-  modal.querySelector('[data-f="title"]').value = act?.title || '';
-  modal.querySelector('[data-f="who"]').value = act?.who || '';
-  modal.querySelector('[data-f="type"]').value = act?.type || '—';
-  modal.querySelector('[data-f="date"]').value = act?.date || '';
-  modal.querySelector('[data-f="status"]').value = act?.status || 'Planned';
-  modal.querySelector('.nash-sales-tpmodal-title').textContent = act ? 'Edit touchpoint' : 'New touchpoint';
-  modal.querySelector('.nash-sales-tpdel').hidden = !act;
-  modal.hidden = false;
-  modal.querySelector('[data-f="title"]').focus();
-}
-
-function wireTpModal(block, panel) {
-  const modal = panel.querySelector('.nash-sales-tpmodal');
-  if (!modal) return;
-  const close = () => { modal.hidden = true; };
-
-  modal.querySelectorAll('[data-tpclose]').forEach((el) => el.addEventListener('click', close));
-
-  modal.querySelector('.nash-sales-tpsave').addEventListener('click', () => {
-    const val = (f) => modal.querySelector(`[data-f="${f}"]`).value.trim();
-    const { editing } = modal.dataset;
-    const data = {
-      title: val('title'), who: val('who'), type: val('type'), date: val('date'), status: val('status'),
-    };
-    current.sales = current.sales || {};
-    const list = current.sales.nextActions || [];
-    if (editing) {
-      current.sales.nextActions = list.map((a) => (a.id === editing ? { ...a, ...data } : a));
-    } else {
-      current.sales.nextActions = [...list, { id: newActionId(), ...data }];
-    }
-    persist(current);
-    close();
-    renderSalesContent(block);
-  });
-
-  modal.querySelector('.nash-sales-tpdel').addEventListener('click', () => {
-    const { editing } = modal.dataset;
-    current.sales.nextActions = (current.sales.nextActions || []).filter((a) => a.id !== editing);
-    persist(current);
-    close();
-    renderSalesContent(block);
-  });
-}
-
-function buildSalesPrompt(a) {
-  const ctx = a.context || {};
-  const ctxBlock = [
-    ctx.objectives ? `Objectives: ${ctx.objectives}` : '',
-    ctx.challenges ? `Challenges: ${ctx.challenges}` : '',
-    ctx.success ? `Success looks like: ${ctx.success}` : '',
-    ctx.use_cases ? `Use cases: ${ctx.use_cases}` : '',
-    ctx.tech_stack ? `Current stack: ${ctx.tech_stack}` : '',
-  ].filter(Boolean).join('\n');
-
-  return `You are an Adobe sales strategist preparing an account plan for "${a.company}". Produce a rich, SALES-facing brief (value and outcomes, not deep technical detail) that is CONSISTENT WITH and BUILDS ON the qualification dossier below — especially its "Solution Rationale" and "Final Recommendation" sections. Do not contradict the dossier; reuse its named Adobe products and recommended scope.
-
-Return ONLY a JSON object between the markers, no prose, no code fences, shaped EXACTLY like:
-NASH_SALES:
-{
-  "theme": "<one-line north-star opportunity theme, in the customer's language if present>",
-  "summary": "<2-3 sentence plain-English hook: the opportunity and why Adobe, for the Overview>",
-  "pillars": [
-    {
-      "name": "<strategic pillar / ambition>",
-      "objective": "<the customer objective or challenge this pillar addresses — grounded in the dossier>",
-      "benefit": "<the concrete, ideally quantified, business benefit/outcome Adobe delivers against that objective>",
-      "offerings": ["<official Adobe product name>"]
-    }
-  ],
-  "tracks": [
-    {
-      "name": "<sales track>",
-      "positioning": "<one-line sales positioning>",
-      "plays": ["<official Adobe product name>"],
-      "goals": ["<short goal grounded in the dossier>"],
-      "status": "<current status in a short phrase>"
-    }
-  ],
-  "rationale": "<MARKDOWN, 250-400 words, with EXACTLY these subsections and headings:\n### Why Adobe is a strong fit\n<executive summary: 3-4 sentences on why Adobe fits this opportunity>\n### Proposed solutions & why\n- **<official Adobe product>** — what it does for this customer and WHICH objective/challenge it addresses\n(one bullet per key product in the recommended scope)\n### How it maps to their objectives\n<2-3 sentences tying the solutions back to the customer's objectives and expected outcomes>>"
-}
-NASH_SALES_END
-
-Rules:
-- SUMMARY: a punchy 2-3 sentence hook for the Overview.
-- PILLARS (2-3): each MUST explicitly LINK a customer objective/challenge to a concrete Adobe benefit (quantify where the dossier supports it) AND the Adobe offering(s) that deliver it.
-- TRACKS (2-4): ground each in the dossier's recommended scope and customer use cases; give real goals and an honest status; list the Adobe products (plays) for each.
-- RATIONALE: substantial and structured as specified — an exec summary, the proposed solutions and why (per product, tied to a challenge/objective), and how it maps to objectives. This is the centrepiece; make it complete, not short.
-- ADOBE NAMING: use FULL, OFFICIAL Adobe product names — e.g. "Adobe Experience Manager Sites", "Adobe Experience Manager Assets", "Adobe Journey Optimizer", "Adobe Customer Journey Analytics", "Adobe Real-Time CDP", "Adobe Analytics", "Adobe Target", "Adobe Workfront", "Adobe Firefly", "Adobe GenStudio for Performance Marketing", "Adobe Commerce", "Adobe Experience Platform Agent Orchestrator". Do NOT use internal shorthand or acronyms (no "AEM", "AJO", "CJA", "AA", "AT", "LLMO", "aaC"). Expand every one.
-- Be specific and substantive; avoid generic filler.
-
-=== CUSTOMER CONTEXT (from the assessment) ===
-${ctxBlock || 'n/a'}
-${a.sales?.planText ? `\n=== ACCOUNT PLAN (analyst-provided — weave in its strategic pillars, sales tracks, plays, stakeholders and status) ===\n${a.sales.planText.slice(0, MAX_DOC_CHARS)}\n` : ''}
-=== DOSSIER ===
-${buildAssessmentChatContext(a)}`;
-}
-
-function parseSales(text) {
-  const block = text.match(/NASH_SALES:\s*([\s\S]*?)NASH_SALES_END/i);
-  let raw = block ? block[1] : text;
-  const brace = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
-  if (brace >= 0 && end > brace) raw = raw.slice(brace, end + 1);
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-async function generateSalesBrief(block) {
-  const panel = block.querySelector('.nash-session-panel[data-panel="sales"]');
-  const btn = panel?.querySelector('.nash-sales-gen');
-  if (!current?.reportMarkdown) return;
-  // Preserve the analyst-entered stakeholders/actions across a regenerate.
-  if (panel) collectSales(panel);
-  if (btn) { btn.disabled = true; btn.textContent = 'Drafting…'; }
-
-  try {
-    const { answer } = await completedAnswer(streamQualification, {
-      messages: [{ role: 'user', content: buildSalesPrompt(current) }],
-      reasoningEffort: 'medium',
-    });
-    const parsed = parseSales(answer);
-    if (!parsed) throw new Error('FluffyJaws returned an incomplete sales brief. The previous brief is unchanged.');
-    current.sales = {
-      ...(current.sales || {}),
-      theme: parsed.theme || '',
-      summary: parsed.summary || '',
-      pillars: Array.isArray(parsed.pillars) ? parsed.pillars : [],
-      tracks: Array.isArray(parsed.tracks) ? parsed.tracks : [],
-      rationale: parsed.rationale || '',
-      generatedAt: Date.now(),
-    };
-    persist(current);
-  } catch (error) {
-    renderSalesContent(block);
-    panel?.insertAdjacentHTML('afterbegin', `<p class="nash-session__input-warning" role="alert">${escapeHtml(error.message)}</p>`);
-    return;
-  }
-  renderSalesContent(block);
 }
 
 /* Pull the NASH_META header out of a dossier; returns { meta, body }. */
@@ -2469,20 +2264,71 @@ export function parseMeta(text) {
   };
 }
 
+function showEvidencePopover(trigger, item, target, block) {
+  document.querySelectorAll('.nash-session__evidence-popover').forEach((el) => el.remove());
+  const pop = document.createElement('div');
+  pop.className = 'nash-session__evidence-popover';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', `Evidence ${item.id}`);
+  const isUrl = /^https?:\/\//i.test(item.locator || '');
+  pop.innerHTML = `
+    <div class="nash-session__evidence-pop-head">
+      <span class="nash-session-evidence-id">${escapeHtml(item.id)}</span>
+      <span class="nash-session-evidence-type">${escapeHtml(evidenceTypeLabel(item))}</span>
+      <button type="button" class="nash-session__evidence-pop-close" aria-label="Close">&times;</button>
+    </div>
+    <strong>${escapeHtml(item.source || 'Source')}</strong>
+    <p>${escapeHtml(item.claim || '')}</p>
+    <div class="nash-session__evidence-pop-foot">
+      ${isUrl ? `<a href="${escapeHtml(item.locator)}" target="_blank" rel="noopener">Open source &rarr;</a>` : `<span>${escapeHtml(item.locator || '')}</span>`}
+      ${target ? '<button type="button" class="nash-session__evidence-pop-jump">View in register</button>' : ''}
+    </div>
+  `;
+  document.body.appendChild(pop);
+  const rect = trigger.getBoundingClientRect();
+  const popRect = pop.getBoundingClientRect();
+  const top = Math.min(window.innerHeight - popRect.height - 12, Math.max(12, rect.bottom + 8));
+  const left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
+  pop.style.top = `${top}px`;
+  pop.style.left = `${left}px`;
+  const close = () => pop.remove();
+  pop.querySelector('.nash-session__evidence-pop-close')?.addEventListener('click', close);
+  pop.querySelector('.nash-session__evidence-pop-jump')?.addEventListener('click', () => {
+    close();
+    let ancestor = target.parentElement;
+    while (ancestor && ancestor !== block) {
+      if (ancestor.tagName === 'DETAILS') ancestor.open = true;
+      ancestor = ancestor.parentElement;
+    }
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.focus({ preventScroll: true });
+    target.classList.add('is-highlighted');
+    window.setTimeout(() => target.classList.remove('is-highlighted'), 1600);
+  });
+  const onDocClick = (event) => {
+    if (!pop.contains(event.target) && event.target !== trigger) {
+      close();
+      document.removeEventListener('click', onDocClick);
+    }
+  };
+  window.setTimeout(() => document.addEventListener('click', onDocClick), 0);
+}
+
 function wireEvidence(root) {
   root?.querySelectorAll('[data-evidence-ref]').forEach((trigger) => {
     if (trigger.dataset.evidenceWired === 'true') return;
     trigger.dataset.evidenceWired = 'true';
-    trigger.addEventListener('click', () => {
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
       const block = trigger.closest('.nash-session');
-      const findTarget = (scope) => [...(scope?.querySelectorAll('[data-evidence-id]') || [])]
-        .find((item) => (
-          item.dataset.evidenceId.toLowerCase() === trigger.dataset.evidenceRef.toLowerCase()
-        ));
-      let target = findTarget(trigger.closest('.nash-session-panel') || root);
-      if (!target) {
-        target = findTarget(block?.querySelector('[data-panel="decision"]'));
-        if (target) block.querySelector('[data-tab="decision"]')?.click();
+      const refId = (trigger.dataset.evidenceRef || '').toLowerCase();
+      const target = [...(block?.querySelectorAll('[data-evidence-id]') || [])]
+        .find((item) => item.dataset.evidenceId.toLowerCase() === refId);
+      const item = (current?.evidence || [])
+        .find((entry) => entry.id.toLowerCase() === refId);
+      if (item) {
+        showEvidencePopover(trigger, item, target, block);
+        return;
       }
       if (!target) {
         // eslint-disable-next-line no-console -- Legacy reports may have missing source records.
@@ -2854,6 +2700,7 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
       },
       webSearch: true,
       reasoningEffort: 'medium',
+      deepUseCases: true,
       onProgress: progress.update,
       onHeartbeat: progress.pulse,
       onRetry: progress.reconnecting,
@@ -3107,13 +2954,14 @@ export function renderAssessment(block, record, autoRun = false) {
           ${meta ? `<p class="nash-session-assess-meta">${meta}</p>` : ''}
         </div>
         <div class="nash-session-assess-actions">
+          ${headShareHtml(a)}
           ${headRerunHtml(a)}
-          <div class="nash-session-tabs" role="tablist">
+          ${tabs.length > 1 ? `<div class="nash-session-tabs" role="tablist">
             ${tabs.map((t, i) => `
               <button type="button" class="nash-session-tab${i === 0 ? ' active' : ''}" data-tab="${t.tab}" role="tab" aria-selected="${i === 0}" title="${t.label}" aria-label="${t.label}">
                 ${ICONS[t.icon]}
               </button>`).join('')}
-          </div>
+          </div>` : ''}
           ${headScoreHtml(a)}
         </div>
       </div>
@@ -3151,8 +2999,6 @@ export function renderAssessment(block, record, autoRun = false) {
           </div>
         </div>
         ${experimentPanel}
-        <div class="nash-session-panel" data-panel="decision">${decisionQualityHtml(a)}</div>
-        <div class="nash-session-panel" data-panel="sales">${salesPanelHtml(a)}</div>
       </div>
     </div>
   `;
@@ -3162,10 +3008,9 @@ export function renderAssessment(block, record, autoRun = false) {
   });
   refreshExperimentPanel(block);
   wireQualificationPanel(block.querySelector('.nash-session-report-area'));
-  wireEvidence(block.querySelector('.nash-session-panel[data-panel="decision"]'));
   wireEvidence(block.querySelector('.nash-session-panel[data-panel="assessment"]'));
+  wireShareActions(block);
   renderRerunState(block);
-  wireSalesPanel(block);
 
   if (hasReport) reportWorkspace(block, a.company);
   const thread = block.querySelector('.nash-session-thread');

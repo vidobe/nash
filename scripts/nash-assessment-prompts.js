@@ -303,3 +303,82 @@ ${JSON.stringify({
 === SOURCE ROWS (draft = answer already prepared in the customer's workbook) ===
 ${JSON.stringify(rows)}`;
 }
+
+/**
+ * Focused second pass that deepens priority use cases with Today vs. With Adobe workflows,
+ * Adobe competitive advantage, entitlement reality, and a concrete demo storyline an SC can
+ * run in front of the customer.
+ */
+export function buildUseCaseDeepDivePrompt(view, { skills = '', requirements = [] } = {}) {
+  const { policy, knowledge } = separatePolicy(skills);
+  const sharedEvidence = (view.evidence || [])
+    .filter((item) => item.type !== 'source-citation')
+    .map(({
+      id, type, source, claim,
+    }) => ({
+      id, type, source, claim,
+    }));
+  const reqSummary = (view.requirements || requirements || []).slice(0, 80).map((row) => ({
+    id: row.id,
+    priority: row.priority,
+    requirement: oneLine(row.requirement || row.question),
+    ...(row.fit ? { fit: row.fit } : {}),
+    ...(row.offer ? { offer: row.offer } : {}),
+    ...(row.solution ? { solution: row.solution } : {}),
+  }));
+  const hasReqs = reqSummary.length > 0;
+  return `You are a Principal Adobe Solution Consultant preparing the Use Cases & Demo Storyline section for an upcoming customer meeting.
+Return ONLY strict JSON: {"useCases":[...]} with 3 to 6 concrete, high-impact use cases tailored specifically to this customer.
+
+Each use case MUST follow this exact shape:
+{
+  "name": "<specific, customer-tailored workflow name>",
+  "priority": "<Core|Differentiator|Future accelerator>",
+  "persona": "<exact customer role/team who runs this workflow>",
+  "currentState": "<2 sentences: how the customer struggles with this today based on the evidence or known incumbent friction>",
+  "journey": "<2-3 sentences: end-to-end future workflow with Adobe — trigger, authoring/orchestration, governance/review, and delivery>",
+  "adobeAdvantage": "<1-2 sentences: why Adobe wins this specific use case over the incumbent or named competitors>",
+  "demoStoryline": [
+    "<Step 1: what the SC opens and shows live in the room>",
+    "<Step 2: the 'aha' moment tied to a customer pain point>",
+    "<Step 3: governance, integration, or channel delivery proof>",
+    "<Step 4: measurable outcome or business takeaway>"
+  ],
+  "products": ["<exact Adobe product/capability from the recommended or conditional baseline>"],
+  "entitlement": "<Included in baseline | Requires add-on: <name> | Needs confirmation>",
+  "outcome": "<specific business outcome for this customer — never invent ROI percentages>",
+  "proof": "<what Adobe must demonstrate or validate to prove this use case>",
+  "requirements": [${hasReqs ? '"<real requirement ID from the list below>"' : ''}],
+  "prerequisites": ["<specific technical, integration, data, or governance prerequisite>"],
+  "evidenceRefs": ["<valid evidence ID from the register below>"]
+}
+
+RULES
+- Ground every use case in the verified architecture, recommended solutions, competitors, and customer context below. Do not propose excluded products.
+- demoStoryline must have 3-5 crisp, actionable steps an SC can actually demo live — not generic marketing slogans.
+- ${hasReqs ? 'Every use case MUST link at least one real requirement ID from the requirements list below; never invent IDs.' : 'No source requirement manifest was supplied, so keep requirements as [].'}
+- Use ONLY evidence IDs present in the evidence register below. Never use gate IDs (G1, G2, ...) in evidenceRefs.
+- Never invent certifications, SLAs, prices, customer stories, or ROI numbers. No web search or tool calls.
+
+ASSESSMENT POLICY
+${policy}
+
+=== ADOBE SOLUTION KNOWLEDGE ===
+${knowledge}
+
+=== VERIFIED QUALIFICATION CONTEXT ===
+${JSON.stringify({
+    executive: view.executive,
+    context: view.context,
+    architecture: view.architecture,
+    solutions: (view.solutions || []).map(({
+      product, deployment, selection, role,
+    }) => ({
+      product, deployment, selection, role,
+    })),
+    competitors: view.competitors || [],
+    draftUseCases: view.useCases || [],
+    evidence: sharedEvidence,
+  })}
+${hasReqs ? `\n=== REQUIREMENTS ===\n${JSON.stringify(reqSummary)}` : ''}`;
+}

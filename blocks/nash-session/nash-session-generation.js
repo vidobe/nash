@@ -3,6 +3,7 @@ const PHASES = {
   assessment: 'Assessing fit and recommendations',
   requirements: 'Reviewing your requirements',
   review: 'Checking the final recommendation',
+  'use-cases': 'Building deep use cases & demo storylines',
 };
 
 export function generationDuration(milliseconds) {

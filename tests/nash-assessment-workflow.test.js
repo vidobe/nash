@@ -455,3 +455,68 @@ test('the critical review can move a rating and Nash recomputes the total and ve
   assert.equal(result.view.meta.score, 84);
   assert.match(result.view.dimensionDetails[3].scoreRationale, /existing Adobe agreement/);
 });
+
+test('deepUseCases enriches use cases with demo storylines and falls back cleanly on error', async () => {
+  const base = provider();
+  let call = 0;
+  const enrichedStream = async (options) => {
+    call += 1;
+    const text = options.messages[0]?.content || '';
+    if (typeof text === 'string' && text.includes('demoStoryline')) {
+      options.onDelta(JSON.stringify({
+        useCases: [{
+          name: 'Multi-market campaign launch',
+          persona: 'Regional Marketing Lead',
+          priority: 'P1',
+          currentState: 'Three-week dev bottleneck per regional page.',
+          journey: 'Author edits in DA, previews live, publishes to Edge Delivery.',
+          adobeAdvantage: 'Document-based authoring with 98+ Lighthouse scores.',
+          demoStoryline: [
+            'Open live brand page in Document Authoring',
+            'Edit hero block and preview instant update',
+            'Publish and verify Lighthouse performance score',
+          ],
+          products: ['Adobe Experience Manager Sites'],
+          entitlement: 'Core',
+          outcome: 'Cut launch time from 3 weeks to 2 days',
+          proof: 'Live authoring demo with customer template',
+          requirements: ['REQ-1'],
+          prerequisites: ['SSO setup'],
+          evidenceRefs: ['E1'],
+        }],
+      }));
+      options.onDone({ responseId: `uc-${call}`, model: 'reported', mock: false });
+      return;
+    }
+    await base.stream(options);
+  };
+
+  const result = await generateAssessment({
+    stream: enrichedStream,
+    messages: [{ role: 'user', content: 'core' }],
+    requirements: sourceRequirements(),
+    deepUseCases: true,
+  });
+  assert.equal(result.view.useCases.length, 1);
+  assert.equal(result.view.useCases[0].name, 'Multi-market campaign launch');
+  assert.equal(result.view.useCases[0].demoStoryline.length, 3);
+  assert.equal(result.view.useCases[0].entitlement, 'Core');
+  assert.equal(result.view.provenance.stages.some((s) => s.stage === 'use-cases'), true);
+
+  // Verify graceful fallback when the optional use-cases pass fails.
+  const baseFallback = provider();
+  const failingUcStream = async (options) => {
+    const text = options.messages[0]?.content || '';
+    if (typeof text === 'string' && text.includes('demoStoryline')) {
+      throw new Error('simulated timeout');
+    }
+    await baseFallback.stream(options);
+  };
+  const fallback = await generateAssessment({
+    stream: failingUcStream,
+    messages: [{ role: 'user', content: 'core' }],
+    requirements: sourceRequirements(),
+    deepUseCases: true,
+  });
+  assert.ok(fallback.view.useCases.length >= 1, 'Core use cases preserved on optional pass failure');
+});
