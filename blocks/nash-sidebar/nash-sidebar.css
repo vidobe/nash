@@ -4,31 +4,36 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: linear-gradient(180deg, #f7f7f6 0%, #f1f1ef 100%);
+  background: var(--surface, #f4f2ea);
+  border-right: 1px solid var(--border, rgb(20 20 19 / 11%));
   overflow: hidden;
 }
 
 html[data-theme="dark"] .nash-sidebar {
-  background: var(--white, #1c1f25);
-  border-right: 0;
+  background: var(--surface, #1c1b19);
+  border-right: 1px solid var(--border, rgb(250 249 245 / 10%));
 }
 
 /* ── Brand ───────────────────────────────────────────── */
 
 .nash-sidebar .nash-sidebar-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 10px 10px 18px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 10px 0 15px;
   flex-shrink: 0;
 }
 
 .nash-sidebar .nash-sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   text-decoration: none;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .nash-sidebar .nash-sidebar-toggle {
@@ -39,16 +44,25 @@ html[data-theme="dark"] .nash-sidebar {
   margin-left: auto;
   flex-shrink: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: 5px;
   background: none;
-  color: var(--ink-40, #9a9da6);
+  color: var(--ink-40, #6b6963);
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
 .nash-sidebar .nash-sidebar-toggle:hover {
-  background: var(--white, #fff);
-  color: var(--ink-70, #4a4d55);
+  background: var(--ink-08, #ece9de);
+  color: var(--ink, #141413);
+}
+
+.nash-sidebar .nash-sidebar-toggle:focus {
+  outline: none;
+}
+
+.nash-sidebar .nash-sidebar-toggle:focus-visible {
+  outline: 1.5px solid var(--red, #dc3b2b);
+  outline-offset: 2px;
 }
 
 .nash-sidebar .nash-sidebar-toggle svg {
@@ -90,19 +104,19 @@ html[data-theme="dark"] .nash-sidebar {
 }
 
 .nash-sidebar .nash-sidebar-section {
-  padding: 8px 12px;
+  padding: 10px;
 }
 
 .nash-sidebar .nash-sidebar-label {
   display: block;
   padding: 0 8px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   font-size: 10px;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-weight: 500;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-40, #9a9da6);
+  color: var(--ink-40, #6b6963);
 }
 
 .nash-sidebar .nash-sidebar-assess-head {
@@ -211,6 +225,7 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-opportunity-row {
   display: flex;
   align-items: center;
+  margin-bottom: 3px;
 }
 
 .nash-sidebar .nash-sidebar-opportunity-toggle {
@@ -218,13 +233,13 @@ html[data-theme="dark"] .nash-sidebar {
   min-width: 0;
   flex: 1;
   align-items: center;
-  gap: 5px;
-  padding: 6px 3px;
+  gap: 9px;
+  padding: 7px 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 5px;
   background: none;
-  color: var(--ink-70, #4a4d55);
-  font: 500 12.5px var(--sans, 'DM Sans', system-ui, sans-serif);
+  color: var(--ink-70, #4b4a45);
+  font: 500 13px var(--sans, adobe-clean, system-ui, sans-serif);
   text-align: left;
   cursor: pointer;
 }
@@ -281,7 +296,8 @@ html[data-theme="dark"] .nash-sidebar {
 
 .nash-sidebar .nash-sidebar-opportunity-assessments {
   display: none;
-  padding-left: 9px;
+  margin: 2px 0 10px 14px;
+  padding-left: 0;
 }
 
 .nash-sidebar .nash-sidebar-opportunity.expanded .nash-sidebar-opportunity-assessments {
@@ -379,37 +395,41 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 8px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 4px;
   background: none;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 13.5px;
-  font-weight: 400;
-  color: var(--ink-70, #4a4d55);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-70, #4b4a45);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .nash-sidebar .nash-sidebar-item:hover {
-  background: var(--white, #fff);
-  color: var(--ink, #111318);
+  background: var(--ink-08, #ece9de);
+  color: var(--ink, #141413);
 }
 
 .nash-sidebar .nash-sidebar-item.active {
-  background: var(--red-lt, #fff0ef);
-  color: var(--red, #eb1000);
-  font-weight: 500;
+  background: var(--red-lt, rgb(220 59 43 / 10%));
+  border-color: color-mix(in srgb, var(--red, #dc3b2b) 35%, transparent);
+  color: var(--red, #dc3b2b);
+  font-weight: 600;
 }
 
 .nash-sidebar .nash-sidebar-item svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 .nash-sidebar .nash-sidebar-item.active svg {
@@ -419,75 +439,76 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-badge {
   margin-left: auto;
   min-width: 18px;
-  padding: 1px 7px;
-  border-radius: 100px;
-  background: var(--red, #eb1000);
-  color: #fff;
+  padding: 2px 6px;
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-40, #6b6963);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
 }
 
 .nash-sidebar .nash-sidebar-badge.gray {
-  background: var(--ink-15, #e8e9ec);
-  color: var(--ink-70, #4a4d55);
+  background: transparent;
+  color: var(--ink-40, #6b6963);
 }
 
 .nash-sidebar .nash-sidebar-section + .nash-sidebar-section {
-  padding-top: 2px;
+  padding-top: 6px;
 }
 
-/* ── Recent analyses (Claude-style list) ─────────────── */
+/* ── Recent analyses (editorial tree list) ───────────── */
 
 .nash-sidebar .nash-sidebar-recent {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   position: relative;
-  padding: 4px 10px 4px 22px;
-  border-radius: 7px;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  padding: 5px 10px 5px 4px;
+  margin-bottom: 2px;
+  border-radius: 3px;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
   font-size: 12.5px;
-  line-height: 1.35;
-  color: var(--ink-70, #4a4d55);
+  line-height: 1.4;
+  color: var(--ink-70, #4b4a45);
   text-decoration: none;
-  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.nash-sidebar .nash-sidebar-recent-branch {
+  flex: none;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  color: var(--ink-40, #6b6963);
+  transition: color 0.12s ease;
+}
+
+.nash-sidebar .nash-sidebar-recent-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.nash-sidebar .nash-sidebar-recent::before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-40, #9a9da6);
-}
-
-.nash-sidebar .nash-sidebar-recent.status-done::before {
-  background: var(--green-dot, #22c55e);
-}
-
-.nash-sidebar .nash-sidebar-recent.status-running::before {
-  background: var(--amber, #b45309);
-}
-
-.nash-sidebar .nash-sidebar-recent.status-error::before {
-  background: var(--red, #eb1000);
+  white-space: nowrap;
 }
 
 .nash-sidebar .nash-sidebar-recent:hover {
-  background: var(--white, #fff);
-  color: var(--ink, #111318);
+  background: none;
+  color: var(--ink, #141413);
+}
+
+.nash-sidebar .nash-sidebar-recent:hover .nash-sidebar-recent-branch {
+  color: var(--ink-70, #4b4a45);
 }
 
 .nash-sidebar .nash-sidebar-recent.active {
-  background: color-mix(in srgb, var(--red-lt, #fff0ef) 72%, transparent);
-  color: var(--red, #eb1000);
+  background: none;
+  color: var(--red, #dc3b2b);
   font-weight: 500;
+}
+
+.nash-sidebar .nash-sidebar-recent.active .nash-sidebar-recent-branch {
+  color: var(--red, #dc3b2b);
 }
 
 .nash-sidebar .nash-sidebar-recent-item {
@@ -543,32 +564,36 @@ html[data-theme="dark"] .nash-sidebar {
 /* ── Bottom area (About + user) ──────────────────────── */
 
 .nash-sidebar .nash-sidebar-bottom {
-  padding: 8px 12px 12px;
+  padding: 10px 10px 12px;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
   flex-shrink: 0;
 }
 
 .nash-sidebar .nash-sidebar-feedback {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .nash-sidebar .nash-sidebar-feedback-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 7px 8px;
-  border: 1px solid var(--ink-15, #e8e9ec);
-  border-radius: 8px;
-  background: var(--white, #fff);
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 12.5px;
-  color: var(--ink-70, #4a4d55);
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--ink-40, #6b6963);
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .nash-sidebar .nash-sidebar-feedback-btn:hover {
-  background: var(--ink-08, #f4f4f6);
+  background: var(--ink-08, #ece9de);
+  color: var(--ink, #141413);
 }
 
 /* stylelint-disable-next-line no-descending-specificity */
@@ -651,18 +676,19 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-user {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--white, #fff);
-  border: 1px solid var(--ink-15, #e8e9ec);
+  gap: 9px;
+  margin-top: 2px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  background: transparent;
+  border: 0;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.14s ease;
 }
 
 .nash-sidebar .nash-sidebar-user:hover {
-  background: var(--ink-08, #f4f4f6);
+  background: var(--ink-08, #ece9de);
 }
 
 .nash-sidebar .nash-sidebar-user-av {
@@ -670,10 +696,11 @@ html[data-theme="dark"] .nash-sidebar {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: #fff;
-  font-size: 9px;
+  border-radius: 3px;
+  background: var(--red, #dc3b2b);
+  color: #faf9f5;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 9.5px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -920,41 +947,92 @@ body.nash-nav-collapsed .nash-sidebar .nash-sidebar-subtitle,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-badge,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-recent-section,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-opportunities,
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user-name,
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user-email,
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user > div:not(.nash-sidebar-user-av),
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-btn span,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-form {
   display: none;
 }
 
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-btn {
-  justify-content: center;
-  padding: 7px 0;
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0 0 0 10px;
 }
 
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head {
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 0 8px;
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-brand {
+  width: 36px;
+  height: 36px;
   justify-content: center;
+  gap: 0;
+  transition: opacity 0.14s ease;
 }
 
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-toggle {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 36px;
+  height: 36px;
   margin-left: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, background 0.12s ease, color 0.12s ease;
+}
+
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head:hover .nash-sidebar-brand,
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head:has(.nash-sidebar-toggle:focus-visible) .nash-sidebar-brand {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-toggle:focus-visible,
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head:hover .nash-sidebar-toggle {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-section {
-  padding: 6px;
+  padding: 8px 0 8px 10px;
 }
 
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-item {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  gap: 0;
   justify-content: center;
-  padding: 9px 0;
+}
+
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-bottom {
+  padding: 10px 0 12px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback {
+  margin-bottom: 0;
+}
+
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
 }
 
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user {
+  width: 36px;
+  height: 36px;
+  margin-top: 0;
+  padding: 0;
+  gap: 0;
   justify-content: center;
-  padding: 6px 0;
 }
 
 @media (width < 600px) {
@@ -963,14 +1041,14 @@ body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user {
   .nash-sidebar .nash-sidebar-text,
   .nash-sidebar .nash-sidebar-badge,
   .nash-sidebar .nash-sidebar-opportunities,
-  .nash-sidebar .nash-sidebar-user-name,
-  .nash-sidebar .nash-sidebar-user-email,
+  .nash-sidebar .nash-sidebar-user > div:not(.nash-sidebar-user-av),
   .nash-sidebar .nash-sidebar-feedback {
     display: none;
   }
 
   .nash-sidebar .nash-sidebar-head {
     flex-direction: column;
+    align-items: center;
     padding: 12px 0;
   }
 
@@ -978,13 +1056,18 @@ body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user {
     display: none;
   }
 
-  .nash-sidebar .nash-sidebar-section {
-    padding-inline: 10px;
+  .nash-sidebar .nash-sidebar-section,
+  .nash-sidebar .nash-sidebar-bottom {
+    padding-inline: 0;
   }
 
   .nash-sidebar .nash-sidebar-item,
   .nash-sidebar .nash-sidebar-user {
+    width: 36px;
+    height: 36px;
+    margin-inline: auto;
     justify-content: center;
-    padding-inline: 0;
+    padding: 0;
+    gap: 0;
   }
 }

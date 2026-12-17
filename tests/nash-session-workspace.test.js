@@ -750,8 +750,8 @@ test('workspace CSS defines real grid tracks, reserved gutter and report-contain
   const workspace = css.slice(css.indexOf('/* Assessment workspace:'));
   assert.match(workspace, /grid-template-columns: minmax\(0, 1fr\) 12px var\(--nash-workspace-panel-size/);
   assert.match(workspace, /grid-template-rows: minmax\(0, 1fr\) 12px var\(--nash-workspace-panel-size/);
-  assert.match(workspace, /padding-right: 44px/);
-  assert.match(workspace, /right: 6px/);
+  assert.match(workspace, /padding-right: 52px/);
+  assert.match(workspace, /right: 12px/);
   assert.match(workspace, /height: 100dvh/);
   assert.match(workspace, /container: nash-session-report \/ inline-size/);
   assert.match(workspace, /@container nash-session-report \(width < 720px\)/);

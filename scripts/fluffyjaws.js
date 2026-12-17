@@ -10,7 +10,9 @@
 
 import { ensureFreshToken } from './nash-auth.js';
 
-const FJ_BASE_URL = 'https://api.fluffyjaws.adobe.com';
+const FJ_BASE_URL = (typeof window !== 'undefined' && window.location?.hostname === 'localhost')
+  ? '/_local-fj'
+  : 'https://api.fluffyjaws.adobe.com';
 const MODEL = 'gpt-5.4';
 
 // Optional FluffyPack slug for focused context. Leave empty for plain chat —
@@ -154,7 +156,7 @@ function responseError(data) {
 export async function streamQualification({
   messages, previousResponseId, onDelta, onThinking = () => {}, onActivity = () => {},
   onDone = () => {}, onError = () => {}, signal, webSearch = false, canvasMode = false,
-  reasoningEffort,
+  reasoningEffort, token: explicitToken,
 } = {}) {
   const requestedModel = MODEL;
   let terminal = false;
@@ -167,7 +169,7 @@ export async function streamQualification({
 
   try {
     throwIfAborted(signal);
-    const token = await ensureFreshToken();
+    const token = explicitToken || await ensureFreshToken();
     throwIfAborted(signal);
     if (!token) {
       await mockStream({ onDelta, onDone: complete, signal });

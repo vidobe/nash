@@ -72,6 +72,11 @@ function reportContext(report) {
   const panel = report.querySelector('.nash-session-panel.active[data-panel]');
   const name = panel?.dataset.panel;
   if (!name || name === 'assessment') {
+    const edTab = report.querySelector('.nash-ed-nav__tab[aria-selected="true"]');
+    if (edTab) {
+      const label = edTab.querySelector('span:nth-of-type(2)')?.textContent || edTab.textContent;
+      return shortLabel(label) || 'Summary';
+    }
     const filter = panel?.querySelector('.nash-session-dimension-filter.active');
     if (!filter || filter.dataset.dimensionIndex === 'all') return 'Assessment overview';
     return shortLabel(filter.querySelector('span')?.textContent
@@ -160,9 +165,13 @@ export function mountAssessmentWorkspace(block, { company } = {}) {
   launcher.type = 'button';
   launcher.className = 'nash-session-workspace__toggle';
   launcher.setAttribute('aria-controls', id);
-  launcher.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true">
-    <path class="nash-session-workspace__toggle-pane" d="M12.5 3.5H16a.5.5 0 0 1 .5.5v12a.5.5 0 0 1-.5.5h-3.5Z"/>
-    <rect x="3" y="3" width="14" height="14" rx="2"/><path d="M12 3v14"/>
+  launcher.innerHTML = `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+    <rect class="nash-session-workspace__toggle-pane" x="10" y="4" width="2" height="8"/>
+    <rect x="2" y="2" width="12" height="2"/>
+    <rect x="2" y="4" width="2" height="10"/>
+    <rect x="8" y="4" width="2" height="10"/>
+    <rect x="12" y="4" width="2" height="10"/>
+    <rect x="2" y="12" width="12" height="2"/>
   </svg>`;
   const divider = doc.createElement('div');
   divider.className = 'nash-session-workspace__divider';

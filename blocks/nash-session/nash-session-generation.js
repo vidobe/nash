@@ -13,13 +13,23 @@ export function generationDuration(milliseconds) {
 
 export function generationStatus({
   phase = 'preparing', reviewed = 0, total = 0, startedAt, lastActivityAt, now, retry,
+  background = false,
 }) {
   if (!Object.hasOwn(PHASES, phase)) throw new Error(`Unknown generation phase: ${phase}`);
   const idle = Math.max(0, now - lastActivityAt);
   const waiting = idle >= 90000;
-  let note = 'Keep this page open. Your assessment will appear here when it is ready.';
-  if (waiting) note = 'No recent update has arrived. Keep this page open while we wait for the next update.';
-  else if (retry) note = `The connection dropped, so this step restarted automatically (attempt ${retry.attempt} of ${retry.maxAttempts}). Keep this page open.`;
+  let note = background
+    ? 'Running in the background — you can safely navigate away or close this tab.'
+    : 'Keep this page open. Your assessment will appear here when it is ready.';
+  if (waiting) {
+    note = background
+      ? 'Still running in the background — waiting for the next server update.'
+      : 'No recent update has arrived. Keep this page open while we wait for the next update.';
+  } else if (retry) {
+    note = background
+      ? `The server connection hiccuped and retried automatically (attempt ${retry.attempt} of ${retry.maxAttempts}). You can safely navigate away.`
+      : `The connection dropped, so this step restarted automatically (attempt ${retry.attempt} of ${retry.maxAttempts}). Keep this page open.`;
+  }
   return {
     phase: phase === 'requirements' && total > 0
       ? `${PHASES[phase]} (${reviewed} of ${total})` : PHASES[phase],
@@ -31,7 +41,11 @@ export function generationStatus({
   };
 }
 
-export function createGenerationProgress(host, { title = 'Generating your assessment' } = {}) {
+export function createGenerationProgress(host, {
+  title = 'Generating your assessment',
+  background: initialBackground = false,
+  startedAt: initialStartedAt,
+} = {}) {
   const doc = host.ownerDocument;
   const view = doc.defaultView;
   const root = doc.createElement('section');
@@ -63,8 +77,10 @@ export function createGenerationProgress(host, { title = 'Generating your assess
   const elapsed = find('elapsed');
   const updated = find('updated');
   const retry = find('retry');
-  const startedAt = Date.now();
-  let lastActivityAt = startedAt;
+  const startedAt = Number.isFinite(initialStartedAt) ? initialStartedAt : Date.now();
+  let lastActivityAt = Date.now();
+  let background = Boolean(initialBackground);
+  let noteOverride = '';
   let progress = { phase: 'preparing' };
   let retryState = null;
   let terminal = false;
@@ -83,7 +99,7 @@ export function createGenerationProgress(host, { title = 'Generating your assess
     if (disposed || terminal) return;
     if (!root.isConnected) { dispose(); return; }
     const state = generationStatus({
-      ...progress, startedAt, lastActivityAt, now: Date.now(), retry: retryState,
+      ...progress, startedAt, lastActivityAt, now: Date.now(), retry: retryState, background,
     });
     root.dataset.state = state.waiting ? 'waiting' : 'running';
     root.setAttribute('aria-busy', 'true');
@@ -91,7 +107,7 @@ export function createGenerationProgress(host, { title = 'Generating your assess
     text(phaseNode, state.phase);
     text(elapsed, state.elapsed);
     text(updated, state.updated);
-    text(note, state.note);
+    text(note, noteOverride || state.note);
   };
   const pulse = () => {
     if (terminal || disposed) return;
@@ -113,6 +129,12 @@ export function createGenerationProgress(host, { title = 'Generating your assess
   return {
     root,
     pulse,
+    setBackground(value, customNote = '') {
+      if (terminal || disposed) return;
+      background = Boolean(value);
+      noteOverride = customNote;
+      render();
+    },
     update(value) {
       if (terminal || disposed) return;
       progress = value;

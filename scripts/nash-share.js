@@ -36,6 +36,89 @@ function shareUrl(assessment, fallbackUrl = '') {
   return /^https?:\/\//i.test(raw) ? raw : '';
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function extractBriefData(assessment = {}, url = '') {
+  const view = assessment.assessmentView || {};
+  const executive = view.executive || {};
+  return {
+    company: clean(assessment.opportunity || assessment.company) || 'Customer Qualification',
+    dr: clean(assessment.dr),
+    headline: clean(executive.headline),
+    summary: clean(executive.summary),
+    verdict: verdictLine(assessment, view),
+    stack: recommendedStack(assessment, view),
+    conditions: (Array.isArray(executive.conditions) ? executive.conditions : [])
+      .map(clean).filter(Boolean).slice(0, 3),
+    useCases: (Array.isArray(view.useCases) ? view.useCases : [])
+      .filter((item) => clean(item?.name))
+      .slice(0, 3)
+      .map((item) => ({ name: clean(item.name), outcome: clean(item.outcome) })),
+    nextAction: clean(executive.nextAction),
+    link: shareUrl(assessment, url),
+  };
+}
+
+/**
+ * Builds a universal executive brief with both rich HTML (for Slack, Teams,
+ * Outlook, Docs, Notes) and clean plain text fallback.
+ * @param {object} assessment The assessment record
+ * @param {{ url?: string }} [options]
+ * @returns {{ text: string, html: string }}
+ */
+export function buildExecBrief(assessment = {}, { url = '' } = {}) {
+  const d = extractBriefData(assessment, url);
+  const textLines = [
+    `Nash Qualification: ${d.company}${d.dr ? ` (DR ${d.dr})` : ''}`,
+    `Verdict: ${d.verdict}${d.headline ? ` — ${d.headline}` : ''}`,
+  ];
+  if (d.stack.length) textLines.push(`Recommended stack: ${d.stack.join(', ')}`);
+  if (d.summary) textLines.push('', d.summary);
+  if (d.conditions.length) {
+    textLines.push('', 'Key conditions / risks:');
+    d.conditions.forEach((item) => textLines.push(`• ${item}`));
+  }
+  if (d.useCases.length) {
+    textLines.push('', 'Priority use cases:');
+    d.useCases.forEach((item) => {
+      textLines.push(`• ${item.outcome ? `${item.name} — ${item.outcome}` : item.name}`);
+    });
+  }
+  if (d.nextAction) textLines.push('', `Next action: ${d.nextAction}`);
+  if (d.link) textLines.push('', `Open full Nash report: ${d.link}`);
+
+  const htmlParts = [
+    `<p><strong>Nash Qualification: ${escapeHtml(d.company)}</strong>${d.dr ? ` (DR ${escapeHtml(d.dr)})` : ''}<br>`
+      + `<strong>Verdict:</strong> ${escapeHtml(d.verdict)}${d.headline ? ` — ${escapeHtml(d.headline)}` : ''}`
+      + `${d.stack.length ? `<br><strong>Recommended stack:</strong> ${escapeHtml(d.stack.join(', '))}` : ''}</p>`,
+  ];
+  if (d.summary) htmlParts.push(`<p>${escapeHtml(d.summary)}</p>`);
+  if (d.conditions.length) {
+    htmlParts.push(`<p><strong>Key conditions / risks:</strong></p><ul>${
+      d.conditions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
+    }</ul>`);
+  }
+  if (d.useCases.length) {
+    htmlParts.push(`<p><strong>Priority use cases:</strong></p><ul>${
+      d.useCases.map((item) => `<li>${escapeHtml(item.outcome ? `${item.name} — ${item.outcome}` : item.name)}</li>`).join('')
+    }</ul>`);
+  }
+  if (d.nextAction) {
+    htmlParts.push(`<p><strong>Next action:</strong> ${escapeHtml(d.nextAction)}</p>`);
+  }
+  if (d.link) {
+    htmlParts.push(`<p><a href="${escapeHtml(d.link)}">Open full Nash report</a></p>`);
+  }
+
+  return { text: textLines.join('\n'), html: htmlParts.join('') };
+}
+
 /**
  * Builds a concise executive brief for Slack (mrkdwn) or Teams (Markdown).
  * @param {object} assessment The assessment record
@@ -46,46 +129,30 @@ export function buildShareBrief(assessment = {}, { format = 'slack', url = '' } 
   const isSlack = format === 'slack';
   const bold = (text) => (isSlack ? `*${text}*` : `**${text}**`);
   const bullet = (text) => (isSlack ? `• ${text}` : `- ${text}`);
-
-  const view = assessment.assessmentView || {};
-  const executive = view.executive || {};
-  const company = clean(assessment.opportunity || assessment.company) || 'Customer Qualification';
-  const dr = clean(assessment.dr);
-  const headline = clean(executive.headline);
-  const summary = clean(executive.summary);
-  const verdict = verdictLine(assessment, view);
-  const stack = recommendedStack(assessment, view);
-  const conditions = (Array.isArray(executive.conditions) ? executive.conditions : [])
-    .map(clean).filter(Boolean).slice(0, 3);
-  const useCases = (Array.isArray(view.useCases) ? view.useCases : [])
-    .filter((item) => clean(item?.name))
-    .slice(0, 3);
-  const nextAction = clean(executive.nextAction);
-  const link = shareUrl(assessment, url);
+  const d = extractBriefData(assessment, url);
 
   const lines = [];
-  lines.push(`${bold(`Nash Qualification: ${company}`)}${dr ? ` (DR ${dr})` : ''}`);
-  lines.push(`${bold('Verdict:')} ${verdict}${headline ? ` — ${headline}` : ''}`);
-  if (stack.length) lines.push(`${bold('Recommended stack:')} ${stack.join(', ')}`);
-  if (summary) lines.push('', summary);
+  lines.push(`${bold(`Nash Qualification: ${d.company}`)}${d.dr ? ` (DR ${d.dr})` : ''}`);
+  lines.push(`${bold('Verdict:')} ${d.verdict}${d.headline ? ` — ${d.headline}` : ''}`);
+  if (d.stack.length) lines.push(`${bold('Recommended stack:')} ${d.stack.join(', ')}`);
+  if (d.summary) lines.push('', d.summary);
 
-  if (conditions.length) {
+  if (d.conditions.length) {
     lines.push('', bold('Key conditions / risks:'));
-    conditions.forEach((item) => lines.push(bullet(item)));
+    d.conditions.forEach((item) => lines.push(bullet(item)));
   }
 
-  if (useCases.length) {
+  if (d.useCases.length) {
     lines.push('', bold('Priority use cases:'));
-    useCases.forEach((item) => {
-      const outcome = clean(item.outcome);
-      lines.push(bullet(outcome ? `${clean(item.name)} — ${outcome}` : clean(item.name)));
+    d.useCases.forEach((item) => {
+      lines.push(bullet(item.outcome ? `${item.name} — ${item.outcome}` : item.name));
     });
   }
 
-  if (nextAction) lines.push('', `${bold('Next action:')} ${nextAction}`);
+  if (d.nextAction) lines.push('', `${bold('Next action:')} ${d.nextAction}`);
 
-  if (link) {
-    lines.push('', isSlack ? `<${link}|Open full Nash report>` : `[Open full Nash report](${link})`);
+  if (d.link) {
+    lines.push('', isSlack ? `<${d.link}|Open full Nash report>` : `[Open full Nash report](${d.link})`);
   }
 
   return lines.join('\n');
@@ -120,4 +187,27 @@ export async function copyText(text) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Copies both rich HTML and plain text to the clipboard so pasting works cleanly
+ * across Slack, Teams, Outlook, Docs, Notes, and plain-text fields.
+ * @param {{ text: string, html?: string }} payload
+ * @returns {Promise<boolean>}
+ */
+export async function copyRichText({ text = '', html = '' } = {}) {
+  if (!text && !html) return false;
+  try {
+    if (html && navigator?.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      const item = new ClipboardItem({
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+        'text/html': new Blob([html], { type: 'text/html' }),
+      });
+      await navigator.clipboard.write([item]);
+      return true;
+    }
+  } catch {
+    // fall through to plain text copy
+  }
+  return copyText(text);
 }

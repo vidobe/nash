@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildShareBrief } from '../scripts/nash-share.js';
+import { buildExecBrief, buildShareBrief } from '../scripts/nash-share.js';
 
 const SAMPLE = {
   company: 'Acme Retail',
@@ -58,4 +58,19 @@ test('buildShareBrief formats Teams markdown and handles qualitative/unscored as
   assert.match(out, /\*\*Verdict:\*\* Conditional-Go — Forms modernization/);
   assert.match(out, /\*\*Recommended stack:\*\* Adobe Experience Manager Forms/);
   assert.match(out, /\[Open full Nash report\]\(https:\/\/main--nash--vidobe\.aem\.page\/session\?id=456\)/);
+});
+
+test('buildExecBrief outputs universal rich HTML and clean plain text without raw syntax', () => {
+  const { text, html } = buildExecBrief(SAMPLE, {
+    url: 'https://main--nash--vidobe.aem.page/session?id=123',
+  });
+  assert.match(text, /^Nash Qualification: Acme Retail/m);
+  assert.match(text, /Verdict: Go \(78\/100\) — Strong AEM Sites \+ Assets fit/);
+  assert.match(text, /• Multi-brand campaign launch — Cut page launch from 3 weeks to 2 days/);
+  assert.match(text, /Open full Nash report: https:\/\/main--nash--vidobe\.aem\.page\/session\?id=123/);
+  assert.doesNotMatch(text, /\*\*|<https:/);
+
+  assert.match(html, /<strong>Nash Qualification: Acme Retail<\/strong>/);
+  assert.match(html, /<ul><li>Confirm ERP product-feed latency<\/li>/);
+  assert.match(html, /<a href="https:\/\/main--nash--vidobe\.aem\.page\/session\?id=123">Open full Nash report<\/a>/);
 });

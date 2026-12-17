@@ -11,46 +11,47 @@
  */
 
 :root {
-  /* colors */
-  --background-color: white;
-  --light-color: #f8f8f8;
-  --dark-color: #505050;
-  --text-color: #131313;
-  --link-color: #3b63fb;
-  --link-hover-color: #1d3ecf;
+  /* colors — Claude editorial warm linen (light) */
+  --background-color: #faf9f5;
+  --light-color: #f4f2ea;
+  --dark-color: #4b4a45;
+  --text-color: #141413;
+  --link-color: #dc3b2b;
+  --link-hover-color: #b82c1e;
 
-  /* fonts — self-hosted Adobe Clean everywhere */
+  /* fonts — self-hosted Adobe Clean + IBM Plex Mono */
   --body-font-family: adobe-clean, system-ui, sans-serif;
   --heading-font-family: adobe-clean, system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', menlo, monospace;
 
   /* Spectrum tokens */
-  --spectrum-accent: #1473e6;
-  --spectrum-accent-hover: #0d66d0;
-  --spectrum-accent-down: #095aba;
+  --spectrum-accent: #dc3b2b;
+  --spectrum-accent-hover: #b82c1e;
+  --spectrum-accent-down: #992216;
   --spectrum-radius-s: 4px;
   --spectrum-radius-m: 8px;
   --spectrum-radius-pill: 22px;
-  --spectrum-focus: #1473e6;
+  --spectrum-focus: #dc3b2b;
 
-  /* nash design tokens */
-  --red: #eb1000;
-  --red-lt: #fff0ef;
-  --ink: #111318;
-  --ink-70: #4a4d55;
-  --ink-40: #9a9da6;
-  --ink-15: #e8e9ec;
-  --ink-08: #f4f4f6;
-  --ink-04: #fafafb;
-  --white: #fff;
-  --surface: #f8f8fa;
-  --green: #0d7a45;
-  --green-lt: #edf7f2;
-  --green-dot: #22c55e;
-  --amber: #b45309;
-  --amber-lt: #fef3c7;
-  --blue: #1d4ed8;
-  --blue-lt: #eff6ff;
-  --border: #e5e6ea;
+  /* nash design tokens — Claude editorial warm linen */
+  --red: #dc3b2b;
+  --red-lt: rgb(220 59 43 / 10%);
+  --ink: #141413;
+  --ink-70: #4b4a45;
+  --ink-40: #6b6963;
+  --ink-15: rgb(20 20 19 / 11%);
+  --ink-08: #ece9de;
+  --ink-04: #f4f2ea;
+  --white: #faf9f5;
+  --surface: #f4f2ea;
+  --green: #2d7a47;
+  --green-lt: rgb(45 122 71 / 10%);
+  --green-dot: #2d7a47;
+  --amber: #a66a08;
+  --amber-lt: rgb(166 106 8 / 11%);
+  --blue: #2f5b9e;
+  --blue-lt: rgb(47 91 158 / 10%);
+  --border: rgb(20 20 19 / 11%);
   --sans: adobe-clean, system-ui, sans-serif;
   --serif: adobe-clean, system-ui, sans-serif;
 
@@ -73,33 +74,33 @@
 
 }
 
-/* Dark theme — flips the semantic tokens the blocks are built on. Set by the
-   no-flash init in head.html and the sidebar toggle (localStorage 'nash-theme'). */
+/* Dark theme — Claude editorial warm obsidian. Set by the no-flash init in
+   head.html and the theme toggle (localStorage 'nash-theme'). */
 html[data-theme="dark"] {
-  --background-color: #16181d;
-  --light-color: #202329;
-  --dark-color: #c7cad2;
-  --text-color: #e9eaee;
-  --link-color: #6b8afd;
-  --link-hover-color: #91a8ff;
-  --red: #ff5d50;
-  --red-lt: #3a1613;
-  --ink: #eceef2;
-  --ink-70: #b6bac2;
-  --ink-40: #7f838c;
-  --ink-15: #333741;
-  --ink-08: #23262c;
-  --ink-04: #1c1f25;
-  --white: #1c1f25;
-  --surface: #23262c;
-  --green: #3ed88a;
-  --green-lt: #12271b;
-  --green-dot: #22c55e;
-  --amber: #e2953a;
-  --amber-lt: #2f2410;
-  --blue: #6b8afd;
-  --blue-lt: #172033;
-  --border: #2f333b;
+  --background-color: #141413;
+  --light-color: #1c1b19;
+  --dark-color: #b9b7ae;
+  --text-color: #faf9f5;
+  --link-color: #eb4d3d;
+  --link-hover-color: #ff6b5c;
+  --red: #eb4d3d;
+  --red-lt: rgb(235 77 61 / 14%);
+  --ink: #faf9f5;
+  --ink-70: #b9b7ae;
+  --ink-40: #8a8880;
+  --ink-15: rgb(250 249 245 / 10%);
+  --ink-08: #242320;
+  --ink-04: #1c1b19;
+  --white: #141413;
+  --surface: #1c1b19;
+  --green: #4ea86b;
+  --green-lt: rgb(78 168 107 / 13%);
+  --green-dot: #4ea86b;
+  --amber: #d89b3c;
+  --amber-lt: rgb(216 155 60 / 13%);
+  --blue: #7aa2e3;
+  --blue-lt: rgb(122 162 227 / 13%);
+  --border: rgb(250 249 245 / 10%);
 }
 
 /* fallback fonts */
@@ -393,7 +394,8 @@ main .section.highlight {
   height: 100dvh;
   z-index: 90;
   overflow: hidden;
-  transition: width 0.22s ease;
+  transition: width 0.18s cubic-bezier(0.2, 0, 0, 1);
+  will-change: width;
 }
 
 main {
@@ -401,46 +403,18 @@ main {
   margin-left: var(--sidebar-w, 240px);
   min-height: 100dvh;
   overflow-y: auto;
-  transition: margin-left 0.22s ease;
+  transition: margin-left 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 
 body.nash-app-page main {
   position: relative;
   isolation: isolate;
-  padding: 18px 22px 24px;
-  background: var(--white, #fff);
-}
-
-body.nash-app-page main::before {
-  position: absolute;
-  z-index: 0;
-  inset: 18px 22px 24px;
-  border: 1px solid var(--border, #e5e6ea);
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at 8% 2%, rgb(235 16 0 / 5.5%), transparent 30%),
-    radial-gradient(circle at 92% 10%, rgb(141 130 255 / 6.5%), transparent 34%),
-    radial-gradient(circle at 72% 96%, rgb(94 161 255 / 3.5%), transparent 38%),
-    linear-gradient(145deg, rgb(255 255 255 / 1.8%), transparent 42%),
-    color-mix(in srgb, var(--white, #fff) 94%, var(--text-color, #131313) 6%);
-  content: "";
-  pointer-events: none;
+  padding: 0;
+  background: var(--background-color, #faf9f5);
 }
 
 html:not([data-theme="dark"]) body.nash-app-page main {
-  background: #f5f5f3;
-}
-
-html:not([data-theme="dark"]) body.nash-app-page main::before {
-  border-color: #e4e3df;
-  background:
-    radial-gradient(circle at 8% 0%, rgb(235 16 0 / 2.2%), transparent 28%),
-    radial-gradient(circle at 94% 4%, rgb(91 157 255 / 2.8%), transparent 34%),
-    linear-gradient(145deg, rgb(255 255 255 / 78%), rgb(249 249 247 / 92%)),
-    #fafaf8;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 82%),
-    0 10px 34px rgb(17 19 24 / 3%);
+  background: var(--background-color, #faf9f5);
 }
 
 body.nash-app-page main > .section {
@@ -459,38 +433,29 @@ body.nash-app-page main > .section > div {
 /* ── Collapsed sidebar → narrow icon rail ────────────── */
 
 body.nash-nav-collapsed {
-  --sidebar-w: 64px;
+  --sidebar-w: 56px;
 }
 
 @media (width < 800px) {
   body.nash-app-page main {
-    padding: 12px;
-  }
-
-  body.nash-app-page main::before {
-    inset: 12px;
-    border-radius: 18px;
+    padding: 0;
   }
 }
 
 @media (width < 600px) {
   body {
-    --sidebar-w: 64px;
+    --sidebar-w: 56px;
   }
 
   .nash-app-nav {
-    width: 64px;
+    width: 56px;
   }
 
   main {
-    margin-left: 64px;
+    margin-left: 56px;
   }
 
   body.nash-app-page main {
-    padding: 8px;
-  }
-
-  body.nash-app-page main::before {
-    inset: 8px;
+    padding: 0;
   }
 }

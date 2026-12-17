@@ -28,7 +28,15 @@ import {
 import { createGenerationProgress } from './nash-session-generation.js';
 import { intakeRecapHtml, mountIntake } from './nash-session-intake.js';
 import { INTAKE_VERSION, intakeInterviewText } from '../../scripts/nash-intake.js';
-import { buildShareBrief, copyText } from '../../scripts/nash-share.js';
+import { buildExecBrief, copyRichText, copyText } from '../../scripts/nash-share.js';
+import {
+  startRemoteAssessment, waitForRemoteAssessment,
+} from '../../scripts/nash-remote-run.js';
+import {
+  editorialHeadTabsHtml,
+  renderEditorialReport,
+  wireEditorialReport,
+} from './nash-session-editorial.js';
 
 let previousResponseId = null;
 let current = null; // assessment being viewed in chat mode
@@ -961,16 +969,57 @@ function headScoreHtml(a) {
 
 function headShareHtml(a) {
   if (!(a.reportMarkdown || a.report || a.reportHtml)) return '';
+  const showPublish = !a.published && !a.publishedUrl;
   return `<div class="nash-session-share">
     <button type="button" class="nash-session-head-share" aria-haspopup="menu" aria-expanded="false" title="Share report link or copy brief for Slack / Teams">
-      ${ICONS.share}<span>Share</span>
+      <span>Share</span><span class="nash-ed-nav__caret" aria-hidden="true">&#x25BE;</span>
     </button>
     <div class="nash-session-share-menu" role="menu" hidden>
-      <button type="button" class="nash-session-share-item" data-share="link" role="menuitem">Copy Nash link</button>
-      <button type="button" class="nash-session-share-item" data-share="slack" role="menuitem">Copy brief for Slack</button>
-      <button type="button" class="nash-session-share-item" data-share="teams" role="menuitem">Copy brief for Teams</button>
+      <button type="button" class="nash-session-share-item" data-share="link" role="menuitem">Copy summary link</button>
+      <button type="button" class="nash-session-share-item" data-share="brief" role="menuitem">Copy exec brief</button>
+      ${showPublish ? '<button type="button" class="nash-session-share-item" data-share="da" role="menuitem">Publish to DA</button>' : ''}
+      <button type="button" class="nash-session-share-item" data-share="markdown" role="menuitem">Copy Markdown</button>
     </div>
   </div>`;
+}
+
+async function handleShareAction(block, mode, notify) {
+  if (!current) return false;
+  if (mode === 'da') {
+    current.autoPublish = true;
+    notify?.('Publishing brief to DA…');
+    await publishAutomatically(block);
+    if (current.publishedUrl) {
+      await copyText(current.publishedUrl);
+      notify?.('Published to DA & link copied');
+      return true;
+    }
+    notify?.(current.publishError || 'Publish did not complete');
+    return false;
+  }
+  const url = current.publishedUrl || window.location.href;
+  let ok = false;
+  if (mode === 'brief') {
+    ok = await copyRichText(buildExecBrief(current, { url }));
+  } else {
+    let text = url;
+    if (mode === 'markdown') {
+      const score = assessmentScore(current);
+      const verdict = current.verdict || (score !== null ? verdictFor(score).label : 'Qualitative');
+      text = current.reportMarkdown
+        || `# ${current.company || 'Qualification'} — ${score ?? '—'}/100 (${verdict})\n\n${current.assessmentView?.executive?.summary || ''}`;
+    }
+    ok = await copyText(text);
+  }
+  if (ok) {
+    const labels = {
+      link: 'Copied report link',
+      brief: 'Copied executive brief',
+      markdown: 'Copied report markdown',
+    };
+    notify?.(labels[mode] || 'Copied!');
+  }
+  return ok;
 }
 
 function wireShareActions(block) {
@@ -999,29 +1048,68 @@ function wireShareActions(block) {
   }, { signal });
   wrap.querySelectorAll('.nash-session-share-item').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!current) return;
       const mode = btn.dataset.share;
-      const url = current.publishedUrl || window.location.href;
-      let text = url;
-      if (mode === 'slack') text = buildShareBrief(current, { format: 'slack', url });
-      else if (mode === 'teams') text = buildShareBrief(current, { format: 'teams', url });
-      const ok = await copyText(text);
-      const label = toggle?.querySelector('span');
-      if (ok && label) {
-        const prev = label.textContent;
-        label.textContent = mode === 'link' ? 'Link copied' : 'Copied!';
-        window.setTimeout(() => { label.textContent = prev; }, 1800);
-      }
+      const toastEl = block.querySelector('.nash-ed-toast');
+      const notify = (msg) => {
+        if (toastEl) {
+          toastEl.textContent = msg;
+          toastEl.hidden = false;
+          window.clearTimeout(toastEl.nashTimer);
+          toastEl.nashTimer = window.setTimeout(() => { toastEl.hidden = true; }, 2200);
+        }
+        const label = toggle?.querySelector('span');
+        if (label && mode !== 'da') {
+          const prev = label.textContent;
+          label.textContent = mode === 'link' ? 'Copied' : 'Copied!';
+          window.setTimeout(() => { label.textContent = prev; }, 1600);
+        }
+      };
+      await handleShareAction(block, mode, notify);
       close();
     }, { signal });
   });
 }
 
-/* After a run, the header shows the new score and offers Share + Re-run (a first run
-   started without them). */
+function editorialHeadHtml(a) {
+  return `
+    <div class="nash-ed-head-left">
+      ${editorialHeadTabsHtml(a)}
+    </div>
+    <div class="nash-session-assess-actions nash-ed-head-actions">
+      ${headRerunHtml(a)}
+      ${headShareHtml(a)}
+    </div>
+  `;
+}
+
+function wireEditorial(block) {
+  const signal = renderBindings.get(block)?.signal;
+  wireEditorialReport(block, {
+    signal,
+    onShareAction: (mode, notify) => handleShareAction(block, mode, notify),
+    onTabChange: () => {
+      assessmentWorkspaceFor(block)?.refresh();
+    },
+  });
+}
+
+/* After a run, the header upgrades to the unified editorial bar with tabs, theme
+   toggle, Re-run, and Share (no duplicate title or score ring). */
 function refreshHeadActions(block) {
+  const head = block.querySelector('.nash-session-assess-head');
+  const assess = block.querySelector('.nash-session-assess');
+  if (!head || !current) return;
+  const hasReport = Boolean(current.reportMarkdown || current.report || current.reportHtml);
+  if (hasReport && block.querySelector('.nash-ed-report')) {
+    assess?.classList.add('nash-session-assess--editorial');
+    head.classList.add('nash-session-assess-head--editorial');
+    head.innerHTML = editorialHeadHtml(current);
+    wireShareActions(block);
+    renderRerunState(block);
+    return;
+  }
   const actions = block.querySelector('.nash-session-assess-actions');
-  if (!actions || !current) return;
+  if (!actions) return;
   actions.querySelector('.nash-session-share')?.remove();
   actions.querySelector('.nash-session-head-rerun')?.remove();
   actions.querySelector('.nash-session-qual-score')?.remove();
@@ -1576,96 +1664,6 @@ function extractArchDiagramsHtml(markdown) {
   return `<div class="nash-session__arch-diagrams">${renderReportMarkdown(blocks.join('\n\n'), { evidenceMarkers: false }, [])}</div>`;
 }
 
-function discoveryChecklistHtml(assessment) {
-  const details = assessment.assessmentView?.dimensionDetails || [];
-  const confidence = assessment.confidence || [];
-  const seen = new Set();
-  const questions = [];
-  const push = (text, dim) => {
-    const clean = String(text || '').trim();
-    if (!clean || /^none\b/i.test(clean)) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    questions.push({ text: clean, dim });
-  };
-  details.forEach((detail) => {
-    (detail.unknowns || []).forEach((item) => push(item, detail.dimension));
-  });
-  confidence.forEach((item) => {
-    if (item.scoreChanger) push(item.scoreChanger, item.dimension);
-  });
-  if (!questions.length) return '';
-  return `<section class="nash-session-special-analysis nash-session__discovery-checklist">
-    <div class="nash-session-analysis-head">
-      <div><span>Customer call prep</span><h3>Questions to validate next</h3></div>
-    </div>
-    <ul class="nash-session__discovery-list">${questions.slice(0, 10).map((q) => `<li>
-      <strong>${escapeHtml(q.dim)}</strong>
-      <span>${escapeHtml(q.text)}</span>
-    </li>`).join('')}</ul>
-  </section>`;
-}
-
-function scorecardHtml(assessment, unevidenced = new Set()) {
-  const dimensions = assessment.dimensions || [];
-  if (!dimensions.length) return '';
-  const details = assessment.assessmentView?.dimensionDetails || [];
-  const confidenceList = assessment.confidence || [];
-  const rows = dimensions.map((dimension) => {
-    const detail = details.find(
-      (item) => item.dimension.toLowerCase() === dimension.dimension.toLowerCase(),
-    );
-    const confidence = confidenceList.find(
-      (item) => item.dimension.toLowerCase() === dimension.dimension.toLowerCase(),
-    );
-    const pct = dimensionPercent(dimension);
-    const rated = Number.isInteger(dimension.rating);
-    let scoreText = pct === null ? '—' : `${pct}%`;
-    if (rated) scoreText = `${dimension.rating}/5`;
-    const weightText = dimension.max ? `${dimension.scored}/${dimension.max} pts` : (dimension.weight || 'Upside');
-    const summaryText = detail?.verdict || dimension.notes || 'Expand to inspect reasoning and evidence.';
-    const strengths = detail?.strengths || [];
-    const gaps = detail?.gaps || [];
-    const rawUnknowns = confidence?.unknowns
-      ? String(confidence.unknowns).split(/;\s*/).map((s) => s.trim()).filter(Boolean)
-      : [];
-    const unknowns = detail?.unknowns?.length ? detail.unknowns : rawUnknowns;
-    const dimensionWithDetail = detail ? { ...dimension, detail } : dimension;
-    const noEv = unevidenced.has(dimension.dimension);
-    return `<details class="nash-session__score-row">
-      <summary class="nash-session__score-summary">
-        <span class="nash-session__score-name">
-          <strong>${escapeHtml(dimension.dimension)}</strong>
-          <small>${escapeHtml(weightText)}${noEv ? ' · No customer evidence yet' : ''}</small>
-        </span>
-        <span class="nash-session__score-note">${escapeHtml(summaryText)}</span>
-        <span class="nash-session__score-badge" style="color:${pct === null ? 'var(--ink-40)' : dimColor(pct)}">${escapeHtml(scoreText)}</span>
-      </summary>
-      <div class="nash-session__score-body">
-        ${detail?.summary ? `<p class="nash-session__score-lead">${escapeHtml(detail.summary)}</p>` : ''}
-        ${scoreBreakdownHtml(dimensionWithDetail, detail, assessment.evidence)}
-        ${strengths.length || gaps.length ? `<div class="nash-session-dimension-columns">
-          <div><h4>Why it fits</h4>${listItemsHtml(strengths, 'No strengths recorded yet.')}</div>
-          <div><h4>Risks &amp; gaps</h4>${listItemsHtml(gaps, 'No gaps recorded yet.')}</div>
-        </div>` : ''}
-        ${unknowns.length || confidence?.scoreChanger ? `<div class="nash-session__score-validate">
-          ${unknowns.length ? `<h4>Customer unknowns</h4>${listItemsHtml(unknowns, '')}` : ''}
-          ${confidence?.scoreChanger ? `<p><b>What would change this rating:</b> ${escapeHtml(confidence.scoreChanger)}</p>` : ''}
-        </div>` : ''}
-        <div class="nash-session-dimension-evidence">${dimensionEvidenceHtml(dimensionWithDetail, assessment.evidence)}</div>
-      </div>
-    </details>`;
-  }).join('');
-  return `<section class="nash-session__scorecard" aria-label="Qualification scorecard">
-    <div class="nash-session-overview-section-head">
-      <div><span>Qualification scorecard</span><h2>Dimension breakdown</h2></div>
-      <p>Expand any row for rubric rationale, strengths, risks, and cited evidence.</p>
-    </div>
-    <div class="nash-session__score-list">${rows}</div>
-  </section>`;
-}
-
 function contextItems(context, key) {
   return String(context?.[key] || '').split(';').map((item) => item.trim()).filter(Boolean);
 }
@@ -1912,10 +1910,16 @@ function assessmentOverviewHtml(a) {
   </div>`;
 }
 
+function hasEditorialReport(a) {
+  return Boolean(
+    a?.reportMarkdown || isCanonicalAssessment(a?.assessmentView) || a?.assessmentView,
+  );
+}
+
 /* Single-scroll 5-section report: Verdict -> Architecture -> Use Cases ->
    Competitive & Play -> Requirements -> Collapsed Sources & Gates drawer. */
 function daPreviewHtml(a) {
-  const sections = splitReportSections(a.reportMarkdown);
+  const sections = splitReportSections(a.reportMarkdown || '');
   const assessment = {
     ...a,
     assessmentView: isCanonicalAssessment(a.assessmentView)
@@ -1923,140 +1927,8 @@ function daPreviewHtml(a) {
         sections.map((section) => [sectionLabel(section.title), section.md]),
       )),
   };
-  const view = assessment.assessmentView || {};
-  const executive = view.executive || {};
-  const architecture = view.architecture || {};
-  const objectives = contextItems(assessment.context, 'objectives');
-  const challenges = contextItems(assessment.context, 'challenges');
-  const contextList = (items) => (items.length
-    ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
-    : '<p class="nash-session-gallery-empty">Not established in the available evidence.</p>');
-  const solutionNames = solutionsLabel(assessment);
-  const headline = executive.headline || 'Assessment summary';
-  const summary = executive.summary || '';
-  const conditions = Array.isArray(executive.conditions) ? executive.conditions : [];
-  const nextAction = executive.nextAction || '';
-  const verdict = assessment.verdict
-    || (typeof assessment.score === 'number' ? verdictFor(assessment.score).label : '');
-  const useCases = Array.isArray(view.useCases) ? view.useCases : [];
-  const structuredSolutions = Array.isArray(view.solutions) ? view.solutions : [];
-  const unevidenced = new Set(ratingsWithoutEvidence(view).map((item) => item.dimension));
-  const archDiagram = extractArchDiagramsHtml(assessment.reportMarkdown);
-  const reqHtml = requirementsAnalysisHtml(
-    view.requirements,
-    view.inputCoverage,
-    assessment.evidence,
-    view.scoring,
-  );
-  const compHtml = competitorAnalysisHtml(view.competitors);
-  const deliveryHtml = deliveryAnalysisHtml(view.deliveryPath);
-  const discoveryHtml = discoveryChecklistHtml(assessment);
-  const refsHtml = customerReferencesHtml(assessment);
-  const gateCount = view.verificationGates?.length || 0;
-  const sourceCount = assessment.evidence?.length || 0;
-
-  const navItems = [
-    { id: 'verdict', label: '1. Verdict & Score' },
-    { id: 'architecture', label: '2. Solution Rationale' },
-    { id: 'use-cases', label: '3. Use Cases & Demo' },
-    { id: 'play', label: '4. Competitive & Play' },
-    ...(reqHtml ? [{ id: 'requirements', label: `5. Requirements (${view.requirements.length})` }] : []),
-    { id: 'sources', label: `Sources & Gates (${sourceCount})` },
-  ];
-
-  return `<div class="nash-session-qual nash-session-assessment-gallery nash-session__single-scroll">
-    <div class="nash-session-gallery-surface">
-      <div class="nash-session-dimension-rail-wrap">
-        <nav class="nash-session-dimension-rail nash-session__jump-nav" aria-label="Report sections">
-          ${navItems.map((item, i) => `<button type="button" class="nash-session-dimension-filter${i === 0 ? ' active' : ''}" data-jump-target="${item.id}">
-            <span>${escapeHtml(item.label)}</span>
-          </button>`).join('')}
-        </nav>
-      </div>
-      <div class="nash-session-assessment-overview nash-session-overview-content">
-        <div class="nash-session__section-anchor" data-section-id="verdict">
-          <section class="nash-session-executive-summary">
-            <span class="nash-session-overview-kicker">01 · Go / No-Go Verdict</span>
-            <h2>${escapeHtml(headline)}</h2>
-            ${summary ? `<p class="nash-session-executive-lead">${escapeHtml(summary)}</p>` : '<p class="nash-session-gallery-empty">No executive summary was recorded in this assessment.</p>'}
-            ${scoringNoteHtml(view)}
-            ${verdict || nextAction ? `<div class="nash-session-executive-decision">
-              ${verdict ? `<strong>${escapeHtml(verdict)}</strong>` : ''}
-              ${nextAction ? `<p><b>Next best action</b>${escapeHtml(nextAction)}</p>` : ''}
-            </div>` : ''}
-            ${conditions.length ? `<div class="nash-session-executive-conditions"><h3>Conditions &amp; deal-breakers to clear</h3>${listItemsHtml(conditions, '')}</div>` : ''}
-          </section>
-          <section class="nash-session-overview-context">
-            <div><h3>Customer objectives</h3>${contextList(objectives)}</div>
-            <div><h3>Biggest challenges</h3>${contextList(challenges)}</div>
-          </section>
-          ${scorecardHtml(assessment, unevidenced)}
-        </div>
-
-        <div class="nash-session__section-anchor" data-section-id="architecture">
-          <section class="nash-session-solution-rationale">
-            <span class="nash-session-overview-kicker">02 · Solution Rationale &amp; Architecture</span>
-            <h2>Recommended Adobe stack</h2>
-            ${architecture.headline || solutionNames ? `<p class="nash-session-solution-scope">${escapeHtml(architecture.headline || solutionNames)}</p>` : ''}
-            ${architecture.summary ? `<p class="nash-session__architecture-summary">${escapeHtml(architecture.summary)}</p>` : ''}
-            ${architecture.recommendation ? `<div class="nash-session-architecture-boundary"><b>${escapeHtml(architecture.status || 'Architecture recommendation')}</b><p>${escapeHtml(architecture.recommendation)}</p></div>` : ''}
-            ${archDiagram}
-            ${solutionCardsHtml(structuredSolutions) || `<p class="nash-session-gallery-empty">${structuredSolutions.length ? 'No component is marked as recommended. Review the selection information below.' : 'No product and deployment breakdown was recorded in this assessment.'}</p>`}
-            ${architectureOptionsHtml(structuredSolutions, 'conditional')}
-            ${legacyExceptionsHtml(architecture.legacyExceptions, assessment.evidence)}
-            ${valueMappingsHtml(view.valueMappings)}
-            ${view.architectureBoundary || structuredSolutions.some((item) => solutionSelection(item) === 'external') ? `<details class="nash-session__architecture-details">
-              <summary>Architecture boundaries &amp; customer-owned systems</summary>
-              ${view.architectureBoundary ? `<p class="nash-session__architecture-summary">${escapeHtml(view.architectureBoundary)}</p>` : ''}
-              ${architectureOptionsHtml(structuredSolutions, 'external')}
-            </details>` : ''}
-            ${architectureOptionsHtml(structuredSolutions, 'alternatives')}
-          </section>
-        </div>
-
-        <div class="nash-session__section-anchor" data-section-id="use-cases">
-          <section class="nash-session-overview-use-cases">
-            <div class="nash-session-overview-section-head">
-              <div><span>03 · Use Cases &amp; Demo Storyline</span><h2>Priority use cases</h2></div>
-              <p>Customer journeys, why Adobe wins, and a step-by-step demo storyline for your next meeting.</p>
-            </div>
-            ${useCaseCardsHtml(useCases, assessment.evidence) || '<p class="nash-session-gallery-empty">No priority use cases were captured in this assessment.</p>'}
-          </section>
-        </div>
-
-        <div class="nash-session__section-anchor" data-section-id="play">
-          <section class="nash-session__play-section">
-            <div class="nash-session-overview-section-head">
-              <div><span>04 · Competitive &amp; Delivery Play</span><h2>How to win &amp; deliver</h2></div>
-              <p>Competitive proof points, phased rollout, customer call checklist, and shareable references.</p>
-            </div>
-            ${compHtml || '<p class="nash-session-gallery-empty">No named competitors were captured in this assessment.</p>'}
-            ${deliveryHtml}
-            ${discoveryHtml}
-            ${refsHtml}
-          </section>
-        </div>
-
-        ${reqHtml ? `<div class="nash-session__section-anchor" data-section-id="requirements">
-          <div class="nash-session-overview-section-head">
-            <div><span>05 · Requirements Matrix</span><h2>RFP / RFI traceability</h2></div>
-            <p>Filter by fit status or keyword to inspect every requirement and cited source.</p>
-          </div>
-          ${reqHtml}
-        </div>` : ''}
-
-        <div class="nash-session__section-anchor" data-section-id="sources">
-          <details class="nash-session__sources-drawer">
-            <summary>
-              <strong>Sources, verification gates &amp; confidence</strong>
-              <span>${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'}${gateCount ? ` · ${gateCount} verification ${gateCount === 1 ? 'gate' : 'gates'}` : ''}</span>
-            </summary>
-            ${decisionQualityHtml(assessment)}
-          </details>
-        </div>
-      </div>
-    </div>
-  </div>`;
+  const archDiagramHtml = extractArchDiagramsHtml(assessment.reportMarkdown);
+  return renderEditorialReport(assessment, { archDiagramHtml });
 }
 
 function wireRequirementsFilter(panel) {
@@ -2403,7 +2275,7 @@ function dossierBody(a) {
 }
 
 /* Stable assessments use the original ten-section qualification view. */
-function renderDossier(a) {
+export function renderDossier(a) {
   if (hasExperimentalReportShape(a.reportMarkdown)) {
     return `<div class="nash-session-legacy-required">
       <span class="nash-session-kicker">Full assessment format restored</span>
@@ -2411,7 +2283,7 @@ function renderDossier(a) {
       <p>This result was created during the five-section report experiment and does not contain the full legacy sections. Use <strong>Re-run</strong> below to regenerate Overview, Market, Business, Architecture, Discovery, Competition, Recommendation, AI &amp; Agents, Rationale, and Accelerators with all score dimensions.</p>
     </div>`;
   }
-  if (a.reportMarkdown) return daPreviewHtml(a);
+  if (hasEditorialReport(a)) return daPreviewHtml(a);
   return `<div class="nash-session-report nash-md">${dossierHeader(a)}${dossierBody(a)}</div>`;
 }
 
@@ -2566,11 +2438,25 @@ function interviewText(a) {
 }
 
 /* `host` places the first run's progress inside the chat intake; `retry` restarts it there. */
+async function pollRemoteJob(assessment, jobId, { progress, intervalMs = 3000 } = {}) {
+  return waitForRemoteAssessment(jobId, {
+    intervalMs,
+    isCancelled: () => current !== assessment,
+    onProgress: (info) => progress.update(info),
+    onRetry: (retry) => progress.reconnecting(retry),
+    onCheckpoint: (checkpoint) => {
+      assessment.generationCheckpoint = checkpoint;
+      persist(assessment);
+    },
+  });
+}
+
 async function runAssessment(block, attempt = 1, insights = '', options = {}) {
   const assessment = current;
   const firstReport = !(assessment.reportMarkdown || assessment.report || assessment.reportHtml);
   const area = block.querySelector('.nash-session-report-area');
-  const missing = missingSourceFiles(assessment);
+  const resumingRemote = Boolean(assessment.remoteJobId && assessment.status === 'running' && !insights);
+  const missing = resumingRemote ? [] : missingSourceFiles(assessment);
   if (missing.length) {
     setSetupAvailability(block, false);
     const thread = block.querySelector('.nash-session-thread');
@@ -2608,12 +2494,14 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
   const host = inThread ? addMessage(thread, 'assistant', '') : (options.host || area);
   const progress = createGenerationProgress(host, {
     title: insights ? 'Updating your assessment' : 'Generating your assessment',
+    background: resumingRemote,
+    startedAt: resumingRemote ? assessment.runStartedAt : undefined,
   });
   setRerunBusy(block, true);
   if (inThread) assessmentWorkspaceFor(block)?.open();
   isRunning = true;
   assessment.status = 'running';
-  assessment.runStartedAt = Date.now();
+  if (!resumingRemote) assessment.runStartedAt = Date.now();
   persist(assessment);
 
   const scroll = () => { if (inThread) scrollToBottom(thread); };
@@ -2625,6 +2513,7 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
     assessment.status = assessment.reportMarkdown || assessment.report || assessment.reportHtml
       ? 'done' : 'draft';
     delete assessment.runStartedAt;
+    delete assessment.remoteJobId;
     persist(assessment);
     if (current !== assessment) { progress.dispose(); return; }
     setRerunBusy(block, false);
@@ -2633,84 +2522,140 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
     scroll();
   };
 
-  let skills;
-  try {
-    skills = await fetchSkillsText(sols.map((s) => s.slug));
-  } catch (error) {
-    failMsg(error.message || 'The solution skills could not be loaded. Try again.');
-    return;
-  }
-  const trustBaseline = await fetchTrustBaseline(sols.map((s) => s.slug));
-  // FluffyJaws chains an Azure response per tool iteration; long loops expire the
-  // chain (previous_response_not_found). Fewer searches → higher completion rate.
-  // The retry is tighter still, so it's more likely to finish than the first pass.
-  const maxSearches = attempt > 1 ? 3 : 6;
-  // Combine every uploaded file: extracted text goes inline in the prompt;
-  // binary files (pdf/docx) are attached separately.
-  const files = assessmentFiles(assessment);
-  let requirements;
-  try {
-    requirements = requirementManifestForFiles(files);
-  } catch (error) {
-    failMsg(error.message);
-    return;
-  }
-  const docText = promptDocumentText(files, requirements);
-  const attachments = files.filter((f) => f.data).map((f) => ({
-    type: 'input_file',
-    filename: f.name,
-    file_data: f.data,
-    ...(f.mime ? { mime_type: f.mime } : {}),
-  }));
-  const prompt = buildQualPrompt({
-    company: assessment.company,
-    fileName: files.map((f) => f.name).join(', '),
-    solutionNames,
-    skills,
-    maxSearches,
-    docText,
-    interview: interviewText(assessment),
-    requirements,
-    deferRequirements: requirements.length > 0,
-    trustBaseline: trustBaseline.evidence,
-  });
-  // On a re-run, fold in the analyst's chat discussion so the model updates the
-  // report, score, and recommendation with the new insights.
-  const finalPrompt = insights
-    ? `${prompt}\n\n=== ANALYST DISCUSSION & NEW INSIGHTS TO INCORPORATE ===\nRegenerate the complete canonical assessment. Reassess the ratings and conclusions using these insights, grounded in the rubric and the evidence.\n\n${insights}`
-    : prompt;
-  const userContent = attachments.length
-    ? [{ type: 'input_text', text: finalPrompt }, ...attachments]
-    : finalPrompt;
-
   let result;
-  try {
-    result = await generateAssessment({
-      stream: streamQualification,
-      messages: [{ role: 'user', content: userContent }],
+  if (resumingRemote) {
+    try {
+      result = await pollRemoteJob(assessment, assessment.remoteJobId, { progress });
+      if (!result) { progress.dispose(); return; }
+    } catch (error) {
+      failMsg(error.message || 'The background assessment did not complete. No report was replaced.');
+      return;
+    }
+  } else {
+    let skills;
+    try {
+      skills = await fetchSkillsText(sols.map((s) => s.slug));
+    } catch (error) {
+      failMsg(error.message || 'The solution skills could not be loaded. Try again.');
+      return;
+    }
+    const trustBaseline = await fetchTrustBaseline(sols.map((s) => s.slug));
+    // FluffyJaws chains an Azure response per tool iteration; long loops expire the
+    // chain (previous_response_not_found). Fewer searches → higher completion rate.
+    // The retry is tighter still, so it's more likely to finish than the first pass.
+    const maxSearches = attempt > 1 ? 3 : 6;
+    // Combine every uploaded file: extracted text goes inline in the prompt;
+    // binary files (pdf/docx) are attached separately.
+    const files = assessmentFiles(assessment);
+    let requirements;
+    try {
+      requirements = requirementManifestForFiles(files);
+    } catch (error) {
+      failMsg(error.message);
+      return;
+    }
+    const docText = promptDocumentText(files, requirements);
+    const attachments = files.filter((f) => f.data).map((f) => ({
+      type: 'input_file',
+      filename: f.name,
+      file_data: f.data,
+      ...(f.mime ? { mime_type: f.mime } : {}),
+    }));
+    const interview = interviewText(assessment);
+    const solutionSlugs = sols.map((solution) => solution.slug);
+    const fileName = files.map((f) => f.name).join(', ');
+
+    const remote = await startRemoteAssessment({
+      assessmentMeta: { id: assessment.id, company: assessment.company, dr: assessment.dr || '' },
+      promptInput: {
+        company: assessment.company,
+        fileName,
+        solutionNames,
+        maxSearches,
+        docText,
+        interview,
+        insights: insights || '',
+        attachments,
+      },
       requirements,
       skills,
       trustBaseline,
-      sourceContext: `${docText}\n\n${interviewText(assessment)}\n\n${insights || ''}`,
-      solutionSlugs: sols.map((solution) => solution.slug),
-      checkpoint: assessment.generationCheckpoint,
-      onCheckpoint: (checkpoint) => {
-        assessment.generationCheckpoint = checkpoint;
-        persist(assessment);
-      },
+      solutionSlugs,
+      checkpoint: assessment.generationCheckpoint || null,
       webSearch: true,
       reasoningEffort: 'medium',
       deepUseCases: true,
-      onProgress: progress.update,
-      onHeartbeat: progress.pulse,
-      onRetry: progress.reconnecting,
     });
-  } catch (error) {
-    const message = error.message === 'content_filter'
-      ? 'FluffyJaws blocked the output. No report was replaced. Try again with a concise paraphrase of the source material.'
-      : error.message || 'The assessment did not complete. No report was replaced.';
-    failMsg(message);
-    return;
+
+    if (remote.ok && remote.jobId) {
+      assessment.remoteJobId = remote.jobId;
+      assessment.runStartedAt = remote.startedAt || assessment.runStartedAt;
+      persist(assessment);
+      progress.setBackground(true);
+      try {
+        result = await pollRemoteJob(assessment, remote.jobId, { progress });
+        if (!result) { progress.dispose(); return; }
+      } catch (error) {
+        failMsg(error.message || 'The background assessment did not complete. No report was replaced.');
+        return;
+      }
+    } else if (!remote.fallback) {
+      failMsg(remote.reason || 'Could not start background assessment.');
+      return;
+    } else {
+      // eslint-disable-next-line no-console
+      console.warn('[nash] Background runner fallback:', remote.reason);
+      progress.setBackground(
+        false,
+        'Background runner unavailable — running in this tab. Keep this page open until it finishes.',
+      );
+      const prompt = buildQualPrompt({
+        company: assessment.company,
+        fileName,
+        solutionNames,
+        skills,
+        maxSearches,
+        docText,
+        interview,
+        requirements,
+        deferRequirements: requirements.length > 0,
+        trustBaseline: trustBaseline.evidence,
+      });
+      const finalPrompt = insights
+        ? `${prompt}\n\n=== ANALYST DISCUSSION & NEW INSIGHTS TO INCORPORATE ===\nRegenerate the complete canonical assessment. Reassess the ratings and conclusions using these insights, grounded in the rubric and the evidence.\n\n${insights}`
+        : prompt;
+      const userContent = attachments.length
+        ? [{ type: 'input_text', text: finalPrompt }, ...attachments]
+        : finalPrompt;
+      try {
+        result = await generateAssessment({
+          stream: streamQualification,
+          messages: [{ role: 'user', content: userContent }],
+          requirements,
+          skills,
+          trustBaseline,
+          sourceContext: `${docText}\n\n${interview}\n\n${insights || ''}`,
+          solutionSlugs,
+          checkpoint: assessment.generationCheckpoint,
+          onCheckpoint: (checkpoint) => {
+            assessment.generationCheckpoint = checkpoint;
+            persist(assessment);
+          },
+          webSearch: true,
+          reasoningEffort: 'medium',
+          deepUseCases: true,
+          onProgress: progress.update,
+          onHeartbeat: progress.pulse,
+          onRetry: progress.reconnecting,
+        });
+      } catch (error) {
+        const message = error.message === 'content_filter'
+          ? 'FluffyJaws blocked the output. No report was replaced. Try again with a concise paraphrase of the source material.'
+          : error.message || 'The assessment did not complete. No report was replaced.';
+        failMsg(message);
+        return;
+      }
+    }
   }
   let projection;
   let rendered;
@@ -2727,6 +2672,7 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
   delete assessment.report;
   delete assessment.reportHtml;
   delete assessment.runStartedAt;
+  delete assessment.remoteJobId;
   delete assessment.previousResponseId;
   delete assessment.generationCheckpoint;
   persist(assessment);
@@ -2740,6 +2686,7 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
   setSetupAvailability(block, false);
   setStatusDone(block);
   refreshHeadActions(block);
+  wireEditorial(block);
   setRerunBusy(block, false);
   logActivity('assessment');
   publishAutomatically(block);
@@ -2940,15 +2887,16 @@ export function renderAssessment(block, record, autoRun = false) {
   const experimentPanel = canViewReportExperiment()
     ? `<div class="nash-session-panel nash-session-experiment" data-panel="experiment">${renderExperimentalDossier(a)}</div>`
     : '';
-  const hasReport = a.reportMarkdown || a.report || a.reportHtml;
+  const isEditorial = hasEditorialReport(a);
+  const hasReport = Boolean(isEditorial || a.report || a.reportHtml);
   const inlineThread = hasReport ? '' : '<div class="nash-session-thread" aria-live="polite"></div>';
   const reportThread = hasReport
     ? '<div class="nash-session-thread" aria-live="polite"></div>' : '';
 
   block.innerHTML = `
-    <div class="nash-session-assess">
-      <div class="nash-session-assess-head">
-        <div>
+    <div class="nash-session-assess${isEditorial ? ' nash-session-assess--editorial' : ''}">
+      <div class="nash-session-assess-head${isEditorial ? ' nash-session-assess-head--editorial' : ''}">
+        ${isEditorial ? editorialHeadHtml(a) : `<div>
           <h1 class="nash-session-assess-title">${escapeHtml(a.company || 'New analysis')}</h1>
           ${solutions ? `<p class="nash-session-assess-solutions">${escapeHtml(solutions)}</p>` : ''}
           ${meta ? `<p class="nash-session-assess-meta">${meta}</p>` : ''}
@@ -2963,12 +2911,12 @@ export function renderAssessment(block, record, autoRun = false) {
               </button>`).join('')}
           </div>` : ''}
           ${headScoreHtml(a)}
-        </div>
+        </div>`}
       </div>
       <div class="nash-session-panels">
         <div class="nash-session-panel active" data-panel="assessment">
           <div class="nash-session-assess-scroll">
-            <div class="nash-session-report-area">${a.reportMarkdown
+            <div class="nash-session-report-area">${(isEditorial || a.reportHtml)
     ? renderDossier(a)
     : reportPanel(a.report, a.company)}</div>
             ${inlineThread}
@@ -3010,6 +2958,7 @@ export function renderAssessment(block, record, autoRun = false) {
   wireQualificationPanel(block.querySelector('.nash-session-report-area'));
   wireEvidence(block.querySelector('.nash-session-panel[data-panel="assessment"]'));
   wireShareActions(block);
+  wireEditorial(block);
   renderRerunState(block);
 
   if (hasReport) reportWorkspace(block, a.company);
@@ -3308,10 +3257,9 @@ export default async function decorate(block) {
   const assessment = id ? getAssessment(id) : null;
 
   // A live FluffyJaws stream can't survive a full page load, so warn before the
-  // user navigates away mid-run. If they leave anyway, re-opening the session
-  // resumes the run (see willResume in renderAssessment).
+  // user navigates away mid-run unless the run is executing remotely in App Builder.
   window.addEventListener('beforeunload', (e) => {
-    if (isRunning) { e.preventDefault(); e.returnValue = ''; }
+    if (isRunning && !current?.remoteJobId) { e.preventDefault(); e.returnValue = ''; }
   });
 
   if (assessment) {
@@ -3345,7 +3293,7 @@ export default async function decorate(block) {
   });
 
   document.addEventListener('nash:before-route', (event) => {
-    if (!block.isConnected || !isRunning) return;
+    if (!block.isConnected || !isRunning || current?.remoteJobId) return;
     // Keep an active generation attached unless the user explicitly chooses to leave it.
     // eslint-disable-next-line no-alert
     if (!window.confirm('An assessment is still running. Leave it and open another assessment?')) {

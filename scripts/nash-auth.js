@@ -174,11 +174,12 @@ export async function handleRedirectCallback() {
 }
 
 /** Returns a valid access token, refreshing if needed; null if not logged in. */
-export async function ensureFreshToken() {
+export async function ensureFreshToken({ minValidityMs = 0 } = {}) {
   const a = read();
   if (!a || !a.accessToken) return null;
-  if (Date.now() < a.expires) return a.accessToken;
-  if (!a.refreshToken) return null;
+  if (Date.now() + minValidityMs < a.expires) return a.accessToken;
+  const stillValid = Date.now() < a.expires;
+  if (!a.refreshToken) return stillValid ? a.accessToken : null;
 
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
@@ -192,11 +193,11 @@ export async function ensureFreshToken() {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) return stillValid ? a.accessToken : null;
     const data = await resp.json();
     store(data);
     return data.access_token;
   } catch {
-    return null;
+    return stillValid ? a.accessToken : null;
   }
 }

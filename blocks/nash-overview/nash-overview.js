@@ -92,13 +92,16 @@ function drLabel(value) {
 
 /* A run with no saved progress for this long was interrupted (e.g. the tab closed). */
 const STALLED_AFTER_MS = 30 * 60 * 1000;
+/* Background App Builder runs can execute up to 60 minutes without touching localStorage. */
+const REMOTE_STALLED_AFTER_MS = 65 * 60 * 1000;
 
 function runState(a) {
   const last = Math.max(Number(a.updatedAt) || 0, Number(a.runStartedAt) || 0);
+  const limit = a.remoteJobId ? REMOTE_STALLED_AFTER_MS : STALLED_AFTER_MS;
   return {
     status: 'generating',
     startedAt: Number(a.runStartedAt) || 0,
-    stalled: Boolean(last) && Date.now() - last > STALLED_AFTER_MS,
+    stalled: Boolean(last) && Date.now() - last > limit,
     updating: Boolean(a.reportMarkdown || a.report || a.reportHtml),
   };
 }
@@ -733,24 +736,25 @@ export default async function decorate(block) {
 
   block.innerHTML = `
     <div class="nash-overview-head">
+      <span class="nash-overview-kicker">Overview</span>
       <h1 class="nash-overview-title">All assessments</h1>
-      <p class="nash-overview-subtitle">Every assessment across your Nash opportunities.</p>
-      <p class="nash-overview-intro">Fit scores and qualitative verdicts across completed assessments. Unscored reports are excluded from score averages and win rate. Search or filter to find a deal, switch between grid and list, or open one to dive in.</p>
+      <p class="nash-overview-subtitle">Every qualification across your Nash opportunities.</p>
     </div>
     <div class="nash-overview-stats">
       ${statsStrip(stats)}
     </div>
     <div class="nash-overview-toolbar">
       <div class="nash-overview-search-wrap">
-        <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input class="nash-overview-search" type="search" placeholder="Search qualifications&#8230;" aria-label="Search qualifications"/>
+        <span class="nash-overview-search-prompt" aria-hidden="true">&gt;</span>
+        <input class="nash-overview-search" type="search" placeholder="Search ${reports.length} qualifications&#8230;" aria-label="Search qualifications"/>
       </div>
-      <select class="nash-overview-filter" aria-label="Filter by status">
-        <option value="all">Status: All (${reports.length})</option>
-        <option value="draft">Draft (${stats.draft})</option>
-        <option value="generating">Generating (${stats.gen})</option>
-        <option value="done">Complete (${stats.done})</option>
-      </select>
+      <div class="nash-overview-filters" role="group" aria-label="Filter assessments">
+        <button class="nash-overview-fbtn active" type="button" data-filter="all">All <span>${reports.length}</span></button>
+        <button class="nash-overview-fbtn" type="button" data-filter="go">Go <span>${stats.go}</span></button>
+        <button class="nash-overview-fbtn" type="button" data-filter="cond">Conditional <span>${stats.cond}</span></button>
+        <button class="nash-overview-fbtn" type="button" data-filter="nogo">No-go <span>${stats.nogo}</span></button>
+        ${stats.draft + stats.gen > 0 ? `<button class="nash-overview-fbtn" type="button" data-filter="active">In progress <span>${stats.draft + stats.gen}</span></button>` : ''}
+      </div>
       <div class="nash-overview-toolbar-right">
         <button class="nash-overview-sort-btn" type="button">
           <svg width="13" height="13" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="9" y1="18" x2="15" y2="18"/></svg>
@@ -758,10 +762,10 @@ export default async function decorate(block) {
         </button>
         <div class="nash-overview-view-toggle" role="group" aria-label="View layout">
           <button class="nash-overview-vt-btn active" data-layout="grid" type="button" aria-pressed="true" aria-label="Grid view">
-            <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            <svg width="14" height="14" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>
           </button>
           <button class="nash-overview-vt-btn" data-layout="list" type="button" aria-pressed="false" aria-label="List view">
-            <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <svg width="14" height="14" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="3" width="12" height="2"/><rect x="2" y="7" width="12" height="2"/><rect x="2" y="11" width="12" height="2"/></svg>
           </button>
         </div>
       </div>
@@ -782,11 +786,19 @@ export default async function decorate(block) {
   // Client-side view model: filter + sort + paginate (20 per page).
   const PAGE_SIZE = 20;
   const state = {
-    q: '', status: 'all', sort: 'updated', page: 1,
+    q: '', filter: 'all', sort: 'updated', page: 1,
+  };
+
+  const matchesFilter = (r) => {
+    if (state.filter === 'all') return true;
+    if (state.filter === 'active') return r.status === 'draft' || r.status === 'generating';
+    if (r.status !== 'done') return false;
+    const { tone } = verdictInfo(r);
+    return tone === state.filter;
   };
 
   const view = () => {
-    let list = reports.filter((r) => state.status === 'all' || r.status === state.status);
+    let list = reports.filter(matchesFilter);
     if (state.q) {
       list = list.filter((r) => r.company.toLowerCase().includes(state.q)
         || (r.assessmentName || '').toLowerCase().includes(state.q)
@@ -808,14 +820,19 @@ export default async function decorate(block) {
     const nextStats = reportStats(reports);
     const strip = block.querySelector('.nash-overview-stats');
     if (strip) strip.innerHTML = statsStrip(nextStats);
-    const optAll = block.querySelector('.nash-overview-filter option[value="all"]');
-    const optDraft = block.querySelector('.nash-overview-filter option[value="draft"]');
-    const optGen = block.querySelector('.nash-overview-filter option[value="generating"]');
-    const optDone = block.querySelector('.nash-overview-filter option[value="done"]');
-    if (optAll) optAll.textContent = `Status: All (${reports.length})`;
-    if (optDraft) optDraft.textContent = `Draft (${nextStats.draft})`;
-    if (optGen) optGen.textContent = `Generating (${nextStats.gen})`;
-    if (optDone) optDone.textContent = `Complete (${nextStats.done})`;
+    const counts = {
+      all: reports.length,
+      go: nextStats.go,
+      cond: nextStats.cond,
+      nogo: nextStats.nogo,
+      active: nextStats.draft + nextStats.gen,
+    };
+    block.querySelectorAll('.nash-overview-fbtn[data-filter]').forEach((btn) => {
+      const span = btn.querySelector('span');
+      if (span && counts[btn.dataset.filter] !== undefined) {
+        span.textContent = String(counts[btn.dataset.filter]);
+      }
+    });
   }
 
   function renderPage() {
@@ -853,10 +870,14 @@ export default async function decorate(block) {
     renderPage();
   });
 
-  block.querySelector('.nash-overview-filter').addEventListener('change', (e) => {
-    state.status = e.target.value;
-    state.page = 1;
-    renderPage();
+  block.querySelectorAll('.nash-overview-fbtn[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      block.querySelectorAll('.nash-overview-fbtn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.filter = btn.dataset.filter;
+      state.page = 1;
+      renderPage();
+    });
   });
 
   block.querySelector('.nash-overview-sort-btn')?.addEventListener('click', () => {

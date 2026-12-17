@@ -610,7 +610,7 @@ export function mountIntake(block, {
     let foot = `<span class="nash-intake__count">Connect to FluffyJaws to run it.</span>
         <button type="button" class="nash-session-btn-primary" data-act="connect">Connect to FluffyJaws</button>`;
     if (isAuthenticated()) {
-      foot = `<span class="nash-intake__count">${conflict ? 'The documents disagree. Fix them before you run it.' : 'Keep this page open while it runs.'}</span>
+      foot = `<span class="nash-intake__count">${conflict ? 'The documents disagree. Fix them before you run it.' : 'Runs in the background once started — you can navigate away safely.'}</span>
         <button type="button" class="nash-session-btn-primary" data-act="run">Run assessment</button>`;
     }
     return `<div class="nash-intake__card nash-intake__review" data-card="${cardSeq}">
@@ -1346,7 +1346,7 @@ export function mountIntake(block, {
     const notes = iv.notes.length && files().length ? ', plus your notes' : '';
     queue(async () => {
       postUser('Run assessment');
-      const msg = fluffy(`<p>Started. I’m building the assessment from ${esc(listText(from))}${notes}. Keep this page open while it runs.</p><div class="nash-intake__progress"></div>`);
+      const msg = fluffy(`<p>Started. I’m building the assessment from ${esc(listText(from))}${notes}.</p><div class="nash-intake__progress"></div>`);
       const host = msg.querySelector('.nash-intake__progress');
       // The progress card fills in after this message is posted; keep it clear of the composer
       // unless the analyst has scrolled away to read something else.
