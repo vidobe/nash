@@ -344,7 +344,7 @@ function renderSummaryTab(assessment, view, unevidenced) {
           </div>
           <div class="nash-ed-stack-row__right">
             ${sol.role ? `<p>${escapeHtml(sol.role)}</p>` : ''}
-            ${sol.rationale ? `<p class="nash-ed-stack-row__why"><b>Why</b>${escapeHtml(sol.rationale)}</p>` : ''}
+            ${sol.rationale ? `<p class="nash-ed-stack-row__why"><b>Why:</b> ${escapeHtml(sol.rationale)}</p>` : ''}
           </div>
         </div>`).join('')}
       </div>` : ''}
