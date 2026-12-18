@@ -13,6 +13,12 @@ import {
 import { solutionGuidanceText } from '../../scripts/nash-assessment-guidance.js';
 import { buildQualPrompt } from '../../scripts/nash-assessment-prompts.js';
 import {
+  PATCH_PROMPT_INSTRUCTIONS,
+  applyAssessmentPatch,
+  extractAssessmentPatch,
+  formatStreamingPatchText,
+} from '../../scripts/nash-assessment-patch.js';
+import {
   assessmentProjection, buildAssessmentChatContext, isCanonicalAssessment,
   isCustomerShareableUrl, promptDocumentText, requirementManifestForFiles, requirementsFromRows,
 } from '../../scripts/nash-assessment-contract.js';
@@ -3135,11 +3141,109 @@ function switchTab(block, name) {
   assessmentWorkspaceFor(block)?.refresh();
 }
 
+function refreshReportInPlace(block, a) {
+  const area = block.querySelector('.nash-session-report-area');
+  if (!area) return;
+  const activeTab = block.querySelector('.nash-ed-nav__tab[aria-selected="true"]')?.dataset.edTab;
+  const scrollEl = block.querySelector('.nash-session-assess-scroll');
+  const scrollTop = scrollEl?.scrollTop || 0;
+
+  area.innerHTML = renderDossier(a);
+  refreshHeadActions(block);
+  wireEditorial(block);
+
+  if (activeTab && activeTab !== 'summary') {
+    block.querySelector(`.nash-ed-nav__tab[data-ed-tab="${activeTab}"]`)?.click();
+  }
+  if (scrollEl) scrollEl.scrollTop = scrollTop;
+  assessmentWorkspaceFor(block)?.refresh();
+  if (a.publishedUrl) publishAutomatically(block);
+}
+
+function mountPatchCard(block, bubble, patch) {
+  const card = document.createElement('div');
+  card.className = 'nash-patch-card';
+  const items = patch.changes.length
+    ? `<ul class="nash-patch-card__list">${patch.changes.map((c) => `<li>${c.label ? `<strong>${escapeHtml(c.label)}:</strong> ` : ''}${escapeHtml(c.detail)}</li>`).join('')}</ul>`
+    : '';
+  const reason = patch.reason
+    ? `<p class="nash-patch-card__reason">${escapeHtml(patch.reason)}</p>`
+    : '';
+  card.innerHTML = `
+    <div class="nash-patch-card__head">
+      <span class="nash-patch-card__kicker">Proposed update</span>
+      <strong class="nash-patch-card__title">${escapeHtml(patch.summary)}</strong>
+    </div>
+    ${items}
+    ${reason}
+    <div class="nash-patch-card__actions">
+      <button type="button" class="nash-patch-card__apply">Apply to report</button>
+      <span class="nash-patch-card__status" aria-live="polite"></span>
+    </div>
+  `;
+  bubble.appendChild(card);
+
+  const kicker = card.querySelector('.nash-patch-card__kicker');
+  const applyBtn = card.querySelector('.nash-patch-card__apply');
+  const statusEl = card.querySelector('.nash-patch-card__status');
+  let undoSnapshot = null;
+
+  applyBtn.addEventListener('click', () => {
+    if (!current) return;
+    if (undoSnapshot) {
+      const restored = undoSnapshot;
+      undoSnapshot = null;
+      const projection = assessmentProjection(restored);
+      current = {
+        ...current,
+        ...projection,
+        assessmentView: restored,
+        reportRev: Date.now(),
+      };
+      chatGrounded = false;
+      previousResponseId = null;
+      persist(current);
+      refreshReportInPlace(block, current);
+      card.classList.remove('is-applied');
+      kicker.textContent = 'Proposed update';
+      applyBtn.textContent = 'Apply to report';
+      statusEl.textContent = 'Reverted';
+      return;
+    }
+
+    try {
+      const result = applyAssessmentPatch(current, patch, {
+        author: getUserInfo()?.email || '',
+      });
+      undoSnapshot = result.previousView;
+      current = {
+        ...current,
+        ...result.projection,
+        assessmentView: result.nextView,
+        reportRev: Date.now(),
+        notesSinceRun: false,
+      };
+      chatGrounded = false;
+      previousResponseId = null;
+      persist(current);
+      refreshReportInPlace(block, current);
+      card.classList.add('is-applied');
+      kicker.textContent = 'Applied · SC override';
+      applyBtn.textContent = 'Undo';
+      statusEl.textContent = 'Report updated';
+    } catch (err) {
+      statusEl.textContent = err.message || 'Could not apply update';
+    }
+  });
+}
+
 function buildChatContext(a) {
   const slugs = (a.solutions || []).map((solution) => (
     typeof solution === 'string' ? solution : solution.slug
   )).filter(Boolean);
-  return `${solutionGuidanceText(slugs)}\n\n${buildAssessmentChatContext(a)}`;
+  const patchGuidance = isCanonicalAssessment(a.assessmentView) && !a.published
+    ? `\n\n${PATCH_PROMPT_INSTRUCTIONS}` : '';
+  return `${solutionGuidanceText(slugs)}\n\n${buildAssessmentChatContext(a)}${patchGuidance}`;
 }
 
 async function send(block, text) {
@@ -3205,7 +3309,10 @@ async function send(block, text) {
     onDelta: (delta) => {
       if (!bubble) { typing.remove(); bubble = addMessage(thread, 'assistant', ''); }
       answer += delta;
-      bubble.textContent = answer;
+      const { prose, draftingPatch } = formatStreamingPatchText(answer);
+      bubble.textContent = draftingPatch
+        ? `${prose}${prose ? '\n\n' : ''}Drafting proposed assessment update…`
+        : prose;
       scrollToBottom(thread);
     },
     onDone: ({ responseId }) => {
@@ -3220,10 +3327,15 @@ async function send(block, text) {
       }
       if (responseId) previousResponseId = responseId;
       chatGrounded = true;
-      bubble.innerHTML = renderMarkdown(content);
-      current.messages.push({ role: 'assistant', content });
+      const { cleanMarkdown, patch } = extractAssessmentPatch(content);
+      bubble.innerHTML = renderMarkdown(cleanMarkdown || content);
+      if (patch && isCanonicalAssessment(current.assessmentView) && !current.published) {
+        mountPatchCard(block, bubble, patch);
+      }
+      current.messages.push({ role: 'assistant', content: cleanMarkdown || content });
       current.previousResponseId = previousResponseId;
       persist(current);
+      scrollToBottom(thread);
     },
     onError: (err) => {
       typing.remove();

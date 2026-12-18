@@ -11148,4 +11148,97 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   padding-right: 24px;
 }
 
+/* ── Scoped assessment patch card in Fluffy chat ──────────── */
+.nash-session .nash-patch-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--ed-rule-strong, rgb(255 255 255 / 16%));
+  border-left: 3px solid var(--ed-accent, #eb1000);
+  border-radius: 6px;
+  background: var(--ed-surface-2, rgb(255 255 255 / 4%));
+}
+
+.nash-session .nash-patch-card.is-applied {
+  border-left-color: #22c55e;
+}
+
+.nash-session .nash-patch-card__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nash-session .nash-patch-card__kicker {
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ed-accent, #eb1000);
+}
+
+.nash-session .nash-patch-card.is-applied .nash-patch-card__kicker {
+  color: #22c55e;
+}
+
+.nash-session .nash-patch-card__title {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ed-ink, inherit);
+}
+
+.nash-session .nash-patch-card__list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-ink-2, inherit);
+}
+
+.nash-session .nash-patch-card__reason {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ed-ink-3, inherit);
+}
+
+.nash-session .nash-patch-card__actions {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nash-session .nash-patch-card__apply {
+  padding: 6px 12px;
+  border: 1px solid var(--ed-accent, #eb1000);
+  border-radius: 4px;
+  background: var(--ed-accent, #eb1000);
+  color: #fff;
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nash-session .nash-patch-card__apply:hover {
+  opacity: 0.9;
+}
+
+.nash-session .nash-patch-card.is-applied .nash-patch-card__apply {
+  background: transparent;
+  border-color: var(--ed-rule-strong, rgb(255 255 255 / 22%));
+  color: var(--ed-ink-2, inherit);
+}
+
+.nash-session .nash-patch-card__status {
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--ed-ink-3, inherit);
+}
+
+
 
