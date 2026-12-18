@@ -851,7 +851,6 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
   }).join('');
 
   return `<div class="nash-ed-report" data-fit-label="${escapeHtml(fitLabel)}">
-    <div class="nash-ed-top-progress" aria-hidden="true"></div>
     <div class="nash-ed-compact-bar">
       <details class="nash-ed-compact-tree">
         <summary class="nash-ed-compact-tree__trigger">
@@ -925,7 +924,6 @@ export function wireEditorialReport(block, {
 
   const scrollHost = block.querySelector('.nash-session-assess-scroll');
   const head = block.querySelector('.nash-session-assess-head');
-  const topProgress = report.querySelector('.nash-ed-top-progress');
   const railTitle = report.querySelector('.nash-ed-rail__title');
   const railTree = report.querySelector('.nash-ed-rail__tree');
   const progFill = report.querySelector('.nash-ed-rail__bar-fill');
@@ -970,6 +968,7 @@ export function wireEditorialReport(block, {
     const ratio = Math.max(0, Math.min(1, top / max));
     const pct = Math.round(ratio * 100);
     const pctStr = `${String(pct).padStart(2, '0')}%`;
+    const topProgress = head?.querySelector('.nash-ed-top-progress');
     if (topProgress) topProgress.style.transform = `scaleX(${ratio})`;
     head?.classList.toggle('is-scrolled', top > 12);
 

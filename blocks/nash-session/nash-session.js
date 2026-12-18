@@ -1088,6 +1088,7 @@ function editorialHeadHtml(a) {
       ${headRerunHtml(a)}
       ${headShareHtml(a)}
     </div>
+    <div class="nash-ed-top-progress" aria-hidden="true"></div>
   `;
 }
 

@@ -9297,16 +9297,17 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-top-progress {
-  position: sticky;
-  top: 0;
+  position: absolute;
   left: 0;
-  width: 100%;
+  right: 0;
+  bottom: -1px;
   height: 2px;
   background: var(--ed-accent);
   transform-origin: left center;
   transform: scaleX(0);
-  z-index: 25;
+  z-index: 31;
   pointer-events: none;
+  will-change: transform;
 }
 
 .nash-session .nash-ed-shell {
