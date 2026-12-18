@@ -204,12 +204,23 @@ export async function streamQualification({
       if (refreshed) response = await postStream(refreshed);
     }
 
-    if (response.status === 401) {
-      throw new Error('Your FluffyJaws session expired (401). Please sign out and sign back in.');
-    }
-
     if (!response.ok || !response.body) {
-      throw new Error(`FluffyJaws request failed (${response.status})`);
+      let detail = '';
+      try {
+        const raw = await response.text();
+        const parsed = JSON.parse(raw);
+        detail = [parsed.error, parsed.message].filter(Boolean).join(': ');
+      } catch {
+        // fall through to generic status message
+      }
+      if (response.status === 401) {
+        throw new Error(detail
+          ? `FluffyJaws 401 — ${detail}`
+          : 'Your FluffyJaws session expired (401). Please sign out and sign back in.');
+      }
+      throw new Error(detail
+        ? `FluffyJaws request failed (${response.status}) — ${detail}`
+        : `FluffyJaws request failed (${response.status})`);
     }
 
     let responseId = null;
