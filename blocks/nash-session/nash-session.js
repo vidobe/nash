@@ -2499,6 +2499,13 @@ async function runAssessment(block, attempt = 1, insights = '', options = {}) {
     background: resumingRemote,
     startedAt: resumingRemote ? assessment.runStartedAt : undefined,
   });
+  if (!inThread && !options.host) {
+    const recap = intakeRecapHtml(assessment, escapeHtml, {
+      open: true,
+      files: assessmentFiles(assessment),
+    });
+    if (recap) host.insertAdjacentHTML('beforeend', recap);
+  }
   setRerunBusy(block, true);
   if (inThread) assessmentWorkspaceFor(block)?.open();
   isRunning = true;

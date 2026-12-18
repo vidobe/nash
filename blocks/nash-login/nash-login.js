@@ -604,17 +604,20 @@ function mountSpaceScene(block) {
   const beamingIn = [];
   const popped = [];
   const sparks = [];
-  const fieldAliens = HIDDEN_ALIENS.slice(0, 5).map((tpl, i) => ({
-    tpl,
-    x: 0,
-    y: 0,
-    rx: tpl.rx,
-    ry: tpl.ry,
-    opacity: 0,
-    phase: tpl.phase,
-    ready: false,
-    id: i,
-  }));
+  const fieldAliens = Array.from({ length: 10 }, (_, i) => {
+    const tpl = HIDDEN_ALIENS[i % HIDDEN_ALIENS.length];
+    return {
+      tpl,
+      x: 0,
+      y: 0,
+      rx: i < HIDDEN_ALIENS.length ? tpl.rx : null,
+      ry: i < HIDDEN_ALIENS.length ? tpl.ry : null,
+      opacity: 0,
+      phase: tpl.phase + i * 0.7,
+      ready: false,
+      id: i,
+    };
+  });
   let beamUntil = 0;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -728,9 +731,13 @@ function mountSpaceScene(block) {
     dots = buildStarfield(w, h);
     const home = homePos();
     fieldAliens.forEach((slot) => {
-      slot.x = w * slot.rx;
-      slot.y = h * slot.ry;
-      slot.ready = true;
+      if (slot.rx == null || slot.ry == null) {
+        respawnFieldAlien(slot);
+      } else {
+        slot.x = w * slot.rx;
+        slot.y = h * slot.ry;
+        slot.ready = true;
+      }
     });
     if (!chomper.initialized) {
       const [startCorner] = getCorners();
@@ -785,9 +792,9 @@ function mountSpaceScene(block) {
     const shipW = UFO_SPRITE[0].length * px;
     const shipH = UFO_SPRITE.length * px;
 
-    // Reveal hidden friendly aliens when cursor/UFO nears; tractor-beam them
-    // right INSIDE the UFO when it passes over them (up to 5 porthole seats).
-    const revealRadius = 210;
+    // Reveal friendly aliens across the scene; brighten as cursor/UFO nears and
+    // tractor-beam them right INSIDE the UFO when it passes over them.
+    const revealRadius = 290;
     const totalAboard = passengers.length + beamingIn.length;
     fieldAliens.forEach((slot) => {
       if (!slot.ready) return;
@@ -814,8 +821,8 @@ function mountSpaceScene(block) {
 
       const nearest = Math.min(dPointer, dShip);
       const targetOpacity = nearest < revealRadius
-        ? Math.min(1, (revealRadius - nearest) / (revealRadius * 0.55))
-        : 0;
+        ? Math.min(1, 0.38 + ((revealRadius - nearest) / revealRadius) * 0.62)
+        : 0.38;
       slot.opacity += (targetOpacity - slot.opacity) * 0.08;
       if (slot.opacity > 0.01) {
         const floatY = reducedMotion ? 0 : Math.sin(t * 0.003 + slot.phase) * 4;
@@ -867,13 +874,13 @@ function mountSpaceScene(block) {
         const dy = ship.targetY - ship.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 24) {
-          const thrust = Math.min(0.055, dist * 0.00022) * weightFactor;
+          const thrust = Math.min(0.095, dist * 0.00038) * weightFactor;
           ship.vx += (dx / dist) * thrust;
           ship.vy += (dy / dist) * thrust;
         }
         ship.vx *= 0.968;
         ship.vy *= 0.968;
-        const maxSpd = 4.5 * weightFactor;
+        const maxSpd = 6.2 * weightFactor;
         const speed = Math.hypot(ship.vx, ship.vy);
         if (speed > maxSpd) {
           ship.vx = (ship.vx / speed) * maxSpd;

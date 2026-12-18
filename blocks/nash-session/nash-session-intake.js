@@ -101,19 +101,27 @@ function contentWith(prompt, attachments) {
   return attachments.length ? [{ type: 'input_text', text: prompt }, ...attachments] : prompt;
 }
 
-/** The intake answers as a collapsed recap for the Fluffy panel next to the finished report. */
-export function intakeRecapHtml(a, esc) {
+/** The intake answers as a recap for the Fluffy panel or resumed generation view. */
+export function intakeRecapHtml(a, esc, { open = false, files = [] } = {}) {
   if (a?.interview?.version !== INTAKE_VERSION || !a.intake?.questions) return '';
   const answers = a.interview.answers || {};
-  const { answered, unknown, open } = answerCounts(a.intake, answers);
+  const { answered, unknown, open: openCount } = answerCounts(a.intake, answers);
   const noteList = (a.interview.notes || []).filter(Boolean);
   const notes = noteList.length;
+  const fileNames = files.map((file) => (typeof file === 'string' ? file : file?.name)).filter(Boolean);
   const summary = [
-    'Your intake answers',
+    open ? 'Submitted inputs & Q&A' : 'Your intake answers',
+    fileNames.length ? plural(fileNames.length, 'file') : '',
     `${answered} answered`,
-    unknown + open ? `${unknown + open} unknown` : '',
+    unknown + openCount ? `${unknown + openCount} unknown` : '',
     notes ? plural(notes, 'note') : '',
   ].filter(Boolean).join(' · ');
+  const fileRow = fileNames.length
+    ? `<div><dt>Documents</dt><dd>${fileNames.map((name) => esc(name)).join(', ')}</dd></div>`
+    : '';
+  const reqRow = a.intake.requirements?.text
+    ? `<div><dt>Requirements</dt><dd>${esc(a.intake.requirements.text)}</dd></div>`
+    : '';
   const rows = a.intake.questions.map((question) => {
     const answer = answers[question.id];
     const value = answer && !answer.unknown && answer.text ? esc(answer.text) : '<em>Unknown</em>';
@@ -122,7 +130,8 @@ export function intakeRecapHtml(a, esc) {
   const noteRow = notes
     ? `<div><dt>Your notes</dt>${noteList.map((note) => `<dd>${esc(clipNote(note))}</dd>`).join('')}</div>`
     : '';
-  return `<details class="nash-intake-recap"><summary>${esc(summary)}</summary><dl>${rows}${noteRow}</dl></details>`;
+  const cls = open ? 'nash-intake-recap nash-intake-recap--running' : 'nash-intake-recap';
+  return `<details class="${cls}"${open ? ' open' : ''}><summary>${esc(summary)}</summary><dl>${fileRow}${reqRow}${rows}${noteRow}</dl></details>`;
 }
 
 /**

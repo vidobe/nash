@@ -7750,27 +7750,45 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 .nash-session .nash-intake-recap {
   margin: 0 0 10px;
   border: 1px solid var(--border, #e5e6ea);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface, #f8f8fa);
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.nash-session .nash-intake-recap--running {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 16px auto 0;
+  text-align: left;
 }
 
 .nash-session .nash-intake-recap summary {
-  padding: 8px 12px;
+  padding: 10px 16px;
   color: var(--ink-70, #4a4d55);
-  font-weight: 600;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
 .nash-session .nash-intake-recap dl {
   display: grid;
-  gap: 8px;
+  gap: 0;
   margin: 0;
-  padding: 2px 12px 12px;
+  padding: 0 16px 12px;
+}
+
+.nash-session .nash-intake-recap dl > div {
+  padding: 9px 0;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
 }
 
 .nash-session .nash-intake-recap dt {
+  margin-bottom: 2px;
   color: var(--ink-40, #9a9da6);
   font-size: 11.5px;
   font-weight: 600;
