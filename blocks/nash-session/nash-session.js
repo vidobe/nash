@@ -909,31 +909,13 @@ function reportHtmlForPublish(a) {
   return header + body;
 }
 
-/* Reflect on every Re-run control (header + composer menu) whether chat notes
-   still need folding in, or the source documents must be reattached first. */
+/* Reflect on the composer menu Re-run control when chat notes exist. */
 function renderRerunState(block) {
   const buttons = block?.querySelectorAll?.('.nash-session-rerun') || [];
   if (!buttons.length || !current) return;
   const pending = !!current.notesSinceRun;
-  const missing = missingSourceFiles(current);
-  let title = 'Re-run the assessment, folding in your chat with Fluffy';
-  if (missing.length) {
-    title = `Reattach ${missing.map((file) => file.name).join(', ')} before re-running`;
-  } else if (pending) {
-    title = 'You added notes in chat — re-run to fold them into the report';
-  }
   buttons.forEach((btn) => {
-    const inMenu = btn.classList.contains('nash-session-action-item');
-    const label = btn.querySelector('.nash-session-action-label');
     btn.classList.toggle('has-notes', pending);
-    btn.classList.toggle('needs-sources', missing.length > 0);
-    if (label) {
-      let text = inMenu ? 'Re-run assessment' : 'Re-run';
-      if (missing.length && inMenu) text = 'Reattach source documents';
-      else if (pending) text = 'Re-run to update';
-      label.textContent = text;
-    }
-    btn.title = title;
   });
 }
 
@@ -945,25 +927,6 @@ function setRerunBusy(block, busy) {
 function ownLocalCopy(a) {
   const own = a?.published && a.id ? getAssessment(a.id) : null;
   return own && !own.published ? own : null;
-}
-
-/* The header's Re-run control. A local report re-runs in place. A published
-   report is read-only: it re-runs the viewer's own copy when this browser has
-   it, otherwise it starts a new assessment pre-filled from the report. */
-function headRerunHtml(a) {
-  if (!(a.reportMarkdown || a.report || a.reportHtml)) return '';
-  if (a.published) {
-    const who = a.company || a.opportunity || 'this customer';
-    const carried = ['customer', a.dr ? 'DR' : '', a.solutions?.length ? 'Adobe solutions' : '']
-      .filter(Boolean);
-    const same = carried.length < 2 ? carried.join('')
-      : `${carried.slice(0, -1).join(', ')} and ${carried.at(-1)}`;
-    const title = ownLocalCopy(a)
-      ? 'Open your copy of this assessment and re-run it'
-      : `This published report is read-only. Start a new assessment for ${who} with the same ${same}`;
-    return `<button type="button" class="nash-session-head-rerun nash-session-rerun-new" title="${escapeHtml(title)}">${ICONS.rerun}<span>Re-run</span></button>`;
-  }
-  return `<button type="button" class="nash-session-head-rerun nash-session-rerun">${ICONS.rerun}<span class="nash-session-action-label">Re-run</span></button>`;
 }
 
 function headScoreHtml(a) {
@@ -1085,7 +1048,6 @@ function editorialHeadHtml(a) {
       ${editorialHeadTabsHtml(a)}
     </div>
     <div class="nash-session-assess-actions nash-ed-head-actions">
-      ${headRerunHtml(a)}
       ${headShareHtml(a)}
     </div>
     <div class="nash-ed-top-progress" aria-hidden="true"></div>
@@ -1123,7 +1085,7 @@ function refreshHeadActions(block) {
   actions.querySelector('.nash-session-share')?.remove();
   actions.querySelector('.nash-session-head-rerun')?.remove();
   actions.querySelector('.nash-session-qual-score')?.remove();
-  actions.insertAdjacentHTML('afterbegin', `${headShareHtml(current)}${headRerunHtml(current)}`);
+  actions.insertAdjacentHTML('afterbegin', `${headShareHtml(current)}`);
   actions.insertAdjacentHTML('beforeend', headScoreHtml(current));
   wireShareActions(block);
   renderRerunState(block);
@@ -2934,7 +2896,6 @@ export function renderAssessment(block, record, autoRun = false) {
         </div>
         <div class="nash-session-assess-actions">
           ${headShareHtml(a)}
-          ${headRerunHtml(a)}
           ${tabs.length > 1 ? `<div class="nash-session-tabs" role="tablist">
             ${tabs.map((t, i) => `
               <button type="button" class="nash-session-tab${i === 0 ? ' active' : ''}" data-tab="${t.tab}" role="tab" aria-selected="${i === 0}" title="${t.label}" aria-label="${t.label}">
@@ -2966,7 +2927,8 @@ export function renderAssessment(block, record, autoRun = false) {
                     <button type="button" class="nash-session-footer-btn nash-session-action-toggle" aria-label="More actions" title="More actions" aria-haspopup="menu" aria-expanded="false">${ICONS.plusadd}</button>
                     <div class="nash-session-action-popover" role="menu" hidden>
                       <button type="button" class="nash-session-action-item nash-session-attach" role="menuitem">${ICONS.attach}<span>Upload documents</span></button>
-                      ${a.published ? '' : '<button type="button" class="nash-session-action-item nash-session-rerun" role="menuitem" title="Re-run the assessment, folding in your chat with Fluffy"><span class="nash-session-action-symbol" aria-hidden="true">↻</span><span class="nash-session-action-label">Re-run assessment</span></button>'}
+                      <button type="button" class="nash-session-action-item nash-session-rerun" role="menuitem" title="Start a full re-run with new documents and intake answers"><span class="nash-session-action-symbol" aria-hidden="true">↻</span><span class="nash-session-action-label">Re-run full assessment</span></button>
+                      <p class="nash-session-action-hint">Full re-run requires uploading documents &amp; answering questions again. To improve just one part, ask Fluffy in chat.</p>
                     </div>
                     <input class="nash-session-attach-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" multiple hidden/>
                   </div>
@@ -3098,9 +3060,9 @@ export function renderAssessment(block, record, autoRun = false) {
     publishAutomatically(block);
   }
 
-  // Re-run from the header or the composer menu. Delegated, because a first run
-  // only adds the header button once its report exists; capture, because the
-  // composer menu stops its clicks from bubbling.
+  // Re-run from the Fluffy composer `+` menu. Always explains that a full
+  // re-run requires uploading documents and answering intake questions again,
+  // and reminds the user they can ask Fluffy in chat for targeted updates.
   block.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('.nash-session-rerun-new')) {
@@ -3112,8 +3074,48 @@ export function renderAssessment(block, record, autoRun = false) {
     closeActionPopover();
     switchTab(block, 'assessment');
     openChat();
-    runAssessment(block, 1, chatInsightsText());
+    promptFullRerun(block, current || a);
   }, { capture: true, signal: bindings.signal });
+}
+
+function promptFullRerun(block, a) {
+  const thread = block.querySelector('.nash-session-thread');
+  if (!thread || !a) return;
+  const bubble = addMessage(thread, 'assistant', '');
+  const card = document.createElement('div');
+  card.className = 'nash-patch-card nash-rerun-card';
+  card.innerHTML = `
+    <div class="nash-patch-card__head">
+      <span class="nash-patch-card__kicker">Full re-run</span>
+      <strong class="nash-patch-card__title">New document upload &amp; intake answers required</strong>
+    </div>
+    <p class="nash-rerun-card__body">Starting a full re-run creates a fresh assessment pass for <strong>${escapeHtml(a.company || 'this opportunity')}</strong> — you’ll need to upload your source documents and answer the intake questions again.</p>
+    <p class="nash-patch-card__reason">Tip: If you only want to improve or change one part of this assessment, just ask Fluffy directly in this chat instead.</p>
+    <div class="nash-patch-card__actions">
+      <button type="button" class="nash-patch-card__apply nash-rerun-card__confirm">Start full re-run</button>
+      <button type="button" class="nash-rerun-card__cancel">Cancel</button>
+    </div>
+  `;
+  bubble.appendChild(card);
+  scrollToBottom(thread);
+
+  card.querySelector('.nash-rerun-card__confirm')?.addEventListener('click', () => {
+    if (a.published) {
+      rerunPublished(a);
+      return;
+    }
+    const source = new URL(a.publishedUrl || window.location.href, window.location.href);
+    source.search = '';
+    source.hash = '';
+    const draft = rerunDraftFrom(a, { url: source.href });
+    saveAssessment(draft, getUserInfo()?.email || '');
+    window.location.href = `/indextest?a=${encodeURIComponent(draft.id)}`;
+  });
+
+  card.querySelector('.nash-rerun-card__cancel')?.addEventListener('click', () => {
+    bubble.closest('.nash-session-msg')?.remove();
+    block.querySelector('.nash-session-input')?.focus();
+  });
 }
 
 /* A published report is read-only. Re-run this browser's own copy when it has

@@ -11248,5 +11248,39 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   color: var(--ed-ink-3, inherit);
 }
 
+.nash-session .nash-session-action-hint {
+  margin: 6px 0 0;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--ed-rule, rgb(255 255 255 / 10%));
+  max-width: 240px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ed-ink-3, var(--ink-40, #9a9da6));
+}
+
+.nash-session .nash-rerun-card__body {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-ink-2, inherit);
+}
+
+.nash-session .nash-rerun-card__cancel {
+  padding: 6px 12px;
+  border: 1px solid var(--ed-rule-strong, rgb(255 255 255 / 20%));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ed-ink-2, inherit);
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nash-session .nash-rerun-card__cancel:hover {
+  border-color: var(--ed-ink-2, currentcolor);
+}
+
 
 
