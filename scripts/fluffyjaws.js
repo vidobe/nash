@@ -186,16 +186,19 @@ export async function streamQualification({
     if (FLUFFYPACK_SLUG) body.fluffyPackSlug = FLUFFYPACK_SLUG;
     if (previousResponseId) body.previousResponseId = previousResponseId;
 
-    const postStream = (authToken) => fetch(`${FJ_BASE_URL}/api/v1/stream`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-        Accept: 'text/event-stream',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
+    const postStream = (authToken) => {
+      const cleanToken = String(authToken || '').trim().replace(/^Bearer\s+/i, '');
+      return fetch(`${FJ_BASE_URL}/api/v1/stream`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cleanToken}`,
+          Accept: 'text/event-stream',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal,
+      });
+    };
 
     let response = await postStream(token);
     if (response.status === 401 && !explicitToken) {

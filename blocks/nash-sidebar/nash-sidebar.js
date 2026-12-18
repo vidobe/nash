@@ -3,7 +3,7 @@
 import {
   listAssessments, deleteAssessment, isHidden, hideFromList, reassignOpportunity,
 } from '../../scripts/nash-assessments.js';
-import { getUserInfo } from '../../scripts/nash-auth.js';
+import { getUserInfo, logout } from '../../scripts/nash-auth.js';
 import { assessmentTitle, slugify } from '../../scripts/da-doc.js';
 import { unpublishAssessment } from '../../scripts/da-publish.js';
 import { canDelete } from '../../scripts/nash-perms.js';
@@ -463,6 +463,7 @@ function setupUserMenu(block) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
   block.querySelector('.nash-sidebar-logout')?.addEventListener('click', () => {
+    logout();
     try { localStorage.removeItem('nash-auth'); } catch { /* ignore */ }
     window.location.href = '/login';
   });
