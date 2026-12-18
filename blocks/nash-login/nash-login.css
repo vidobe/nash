@@ -5,20 +5,24 @@
   min-height: 100vh;
   min-height: 100svh;
   overflow: hidden;
+  background: #141413;
 }
 
-/* Full-bleed background (one image per day) */
+/* Full-bleed pixel-art halftone space canvas */
 .nash-login .nash-login-bg {
   position: absolute;
   inset: 0;
-  background-position: center;
-  background-size: cover;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
 .nash-login .nash-login-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(10 12 18 / 78%) 0%, rgb(10 12 18 / 45%) 42%, rgb(10 12 18 / 18%) 100%);
+  background: radial-gradient(circle at 30% 48%, rgb(20 20 19 / 45%) 0%, rgb(20 20 19 / 8%) 55%, transparent 100%);
+  pointer-events: none;
 }
 
 .nash-login .nash-login-content {
@@ -37,14 +41,14 @@
 /* Compact, vertically-centred branding */
 .nash-login .nash-login-brand {
   max-width: 34rem;
-  color: #fff;
+  color: #f4f2ea;
 }
 
 .nash-login .nash-login-logo-row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .nash-login .nash-login-mark {
@@ -52,20 +56,21 @@
 }
 
 .nash-login .nash-login-wordmark {
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  color: #fff;
+  color: #faf9f5;
 }
 
 .nash-login .nash-login-title {
   margin: 0;
-  font-family: var(--serif, system-ui, sans-serif);
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
   font-weight: 400;
-  font-size: 26px;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: #fff;
+  font-size: 25px;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  color: rgb(250 249 245 / 88%);
 }
 
 .nash-login .nash-login-title span {
@@ -73,36 +78,47 @@
   white-space: nowrap;
 }
 
-/* Floating sign-in card — Adobe / Spectrum feel */
+/* Floating sign-in card — warm editorial surface */
 .nash-login .nash-login-card {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
   width: 100%;
   max-width: 380px;
-  min-height: 400px;
-  padding: 44px 36px 32px;
-  background: var(--white, #fff);
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 6%),
-    0 16px 48px rgb(0 0 0 / 22%);
+  min-height: 360px;
+  padding: 36px 34px 28px;
+  background: var(--bg, #faf9f5);
+  border: 1px solid rgb(250 249 245 / 12%);
+  border-radius: 6px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 48%);
+}
+
+.nash-login .nash-login-kicker {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--red, #dc3b2b);
 }
 
 .nash-login .nash-login-heading {
-  margin: 0 0 6px;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-weight: 700;
+  margin: 0 0 8px;
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  font-weight: 600;
   font-size: 28px;
-  letter-spacing: -0.01em;
-  color: var(--ink, #111318);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink, #141413);
 }
 
 .nash-login .nash-login-subhead {
-  margin: 0 0 24px;
+  margin: 0 0 28px;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--ink-70, #4a4d55);
+  color: var(--ink-70, #4b4a45);
 }
 
 .nash-login .nash-login-sso {
@@ -113,29 +129,31 @@
   height: 44px;
   padding: 0 20px;
   border: none;
-  border-radius: var(--spectrum-radius-pill, 22px);
-  background: var(--spectrum-accent, #1473e6);
-  font-family: var(--sans, system-ui, sans-serif);
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
+  border-radius: 4px;
+  background: var(--red, #dc3b2b);
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #faf9f5;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s ease;
 }
 
 .nash-login .nash-login-sso:hover {
-  background: var(--spectrum-accent-hover, #0d66d0);
+  background: #c12f20;
 }
 
 .nash-login .nash-login-sso:active {
-  background: var(--spectrum-accent-down, #095aba);
+  background: #a52417;
 }
 
 .nash-login .nash-login-help {
   margin: auto 0 0;
-  padding-top: 18px;
-  font-size: 12.5px;
-  color: var(--ink-40, #9a9da6);
+  padding-top: 20px;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  color: var(--ink-40, #6b6963);
 }
 
 @media (width <= 820px) {
@@ -144,6 +162,7 @@
     align-items: stretch;
     justify-content: center;
     gap: 28px;
+    padding-bottom: 120px;
   }
 
   .nash-login .nash-login-brand {
@@ -151,7 +170,7 @@
   }
 
   .nash-login .nash-login-title {
-    font-size: 23px;
+    font-size: 22px;
   }
 
   .nash-login .nash-login-title span {

@@ -1,22 +1,602 @@
 /**
  * nash-login block — Adobe SSO (Okta) sign-in.
- * Split layout: branded panel with a rotating background image + logo, name and
- * title (left) and the sign-in box (right). Sign-in runs the PKCE flow in
+ * Split layout over a Claude-style halftone pixel-art space scene with a
+ * pixel-art Adobe "A" spaceship. Sign-in runs the PKCE flow in
  * scripts/nash-auth.js; the token is the session.
  * @param {Element} block
  */
 
 import { login as oktaLogin } from '../../scripts/nash-auth.js';
 
-const BG_COUNT = 6;
+/* 35x23 pixel-art UFO saucer; the quantized Adobe "A" badge sits inside the glass dome. */
+const UFO_SPRITE = [
+  '...........KKKKKKKKKKKKK...........',
+  '.........KKCCCCCCCCCCCCCKK.........',
+  '........KCCWWCCCCCCCCCCCCCK........',
+  '.......KCCWCCCCCCCCCCCCCCCCK.......',
+  '......KCCWCCCCCCCCCCCCCCCCCCK......',
+  '......KCCWCCCCCCCCCCCCCCCCCCK......',
+  '.....KCCWCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '.....KCCCCCCCCCCCCCCCCCCCCCCCK.....',
+  '....KKOOYYYYYYYYYYYYYYYYYYYOOKK....',
+  '..KKTTOOOOOOOOOOOOOOOOOOOOOOOTTKK..',
+  '.KTTTTBBBBBBBBBBBBBBBBBBBBBBBTTTTK.',
+  '.KTK11KBBK22KBBK333KBBK44KBBK55KTK.',
+  '.KBK11KBBK22KBBK333KBBK44KBBK55KBK.',
+  '..KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK..',
+  '...KKDDDDDDDDDDDDDDDDDDDDDDDDDKK...',
+  '.....KKDDDDDDDDDDDDDDDDDDDDDKK.....',
+  '.......KKKDDDDDDDDDDDDDDDKKK.......',
+  '..........KKKKKKKKKKKKKKK..........',
+];
 
-/* Pick one background per calendar day (stable for the whole day). */
-function setBackground(block) {
-  const bg = block.querySelector('.nash-login-bg');
-  if (!bg) return;
-  const day = Math.floor(Date.now() / 86400000);
-  const n = ((day + 1) % BG_COUNT) + 1;
-  bg.style.backgroundImage = `url("${window.hlx.codeBasePath}/blocks/nash-login/login-bg-${n}.jpg")`;
+const ADOBE_A_PATH = 'M186.617 175.95h-28.506a6.243 6.243 0 0 1-5.847-3.769'
+  + 'l-30.947-72.359a1.364 1.364 0 0 0-2.611-.034L99.42 145.731'
+  + 'a1.635 1.635 0 0 0 1.506 2.269h21.2a3.27 3.27 0 0 1 3.01 1.994'
+  + 'l9.281 20.655a3.812 3.812 0 0 1-3.507 5.301H53.734'
+  + 'a3.518 3.518 0 0 1-3.213-4.904l49.09-116.902A6.639 6.639 0 0 1 105.843 50'
+  + 'h28.314a6.628 6.628 0 0 1 6.232 4.144l49.43 116.902a3.517 3.517 0 0 1-3.202 4.904z';
+
+/**
+ * Rasterizes the official Adobe rounded-square "A" mark onto a crisp 18x18
+ * hard-edged pixel-art canvas (no anti-aliased blur).
+ */
+function buildAdobeBadge() {
+  const size = 18;
+  const off = document.createElement('canvas');
+  off.width = size;
+  off.height = size;
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+
+  // Draw rounded red tile with crisp 1px pixel corners
+  octx.fillStyle = '#eb1000';
+  octx.fillRect(1, 0, size - 2, size);
+  octx.fillRect(0, 1, size, size - 2);
+
+  // Render official white "A" path onto a temporary mask and threshold to hard pixels
+  const mask = document.createElement('canvas');
+  mask.width = size;
+  mask.height = size;
+  const mctx = mask.getContext('2d');
+  if (mctx && typeof window.Path2D === 'function') {
+    mctx.scale(size / 240, size / 234);
+    mctx.fillStyle = '#ffffff';
+    mctx.fill(new window.Path2D(ADOBE_A_PATH));
+    const { data } = mctx.getImageData(0, 0, size, size);
+    octx.fillStyle = '#ffffff';
+    for (let py = 0; py < size; py += 1) {
+      for (let px = 0; px < size; px += 1) {
+        if (data[(py * size + px) * 4 + 3] >= 115) {
+          octx.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
+  return off;
+}
+
+const UFO_PALETTE = {
+  K: '#140f26',
+  C: '#cceafa',
+  W: '#ffffff',
+  R: '#eb1000',
+  Y: '#ffbe30',
+  O: '#e85d1a',
+  T: '#66d6ff',
+  B: '#15a4ec',
+  D: '#0b6eb8',
+};
+
+const ALIEN_PALETTE = {
+  K: '#140f26',
+  W: '#ffffff',
+  G: '#4ade80',
+  L: '#bbf7d0',
+  P: '#c084fc',
+  V: '#e9d5ff',
+  C: '#67e8f9',
+  O: '#fb923c',
+  Y: '#fde047',
+};
+
+const HIDDEN_ALIENS = [
+  {
+    rx: 0.14,
+    ry: 0.43,
+    glow: '74, 222, 128',
+    phase: 0,
+    sprite: [
+      '..K.....K..',
+      '..KG...GK..',
+      '...KGGGK...',
+      '..KGLGGGK..',
+      '.KGGKGGKGK.',
+      '.KGGWGGWGK.',
+      '.KGGGGGGGK.',
+      'K.KGGKGGK.K',
+      'K..KGGGK..K',
+      '...KG.GK...',
+      '...KK.KK...',
+    ],
+  },
+  {
+    rx: 0.85,
+    ry: 0.31,
+    glow: '192, 132, 252',
+    phase: 2.1,
+    sprite: [
+      '...KKKKK...',
+      '..KPPVPPK..',
+      '.KPPVVPPPK.',
+      '.KPPCKCPPK.',
+      '.KPPCKCPPK.',
+      '.KPPPPPPPK.',
+      '..KPPPPPK..',
+      '.KPKPKPKPK.',
+      '.KPKPKPKPK.',
+      '.K.K.K.K.K.',
+      '...........',
+    ],
+  },
+  {
+    rx: 0.69,
+    ry: 0.84,
+    glow: '251, 146, 60',
+    phase: 4.2,
+    sprite: [
+      '..KY...YK..',
+      '..KO...OK..',
+      '.KKOOOOOKK.',
+      '.KOOWWWOOK.',
+      'KOOOWKWOOKK',
+      'KOOOWWWOOKK',
+      'KOOOOOOOOOK',
+      '.KOOOKOOOK.',
+      '.K.KOOOK.K.',
+      '...KO.OK...',
+      '..KK...KK..',
+    ],
+  },
+];
+
+function drawAlien(ctx, sprite, cx, cy, px, alpha, glowRgb) {
+  if (alpha <= 0.01) return;
+  const w = sprite[0].length * px;
+  const h = sprite.length * px;
+  const x = Math.round(cx - w / 2);
+  const y = Math.round(cy - h / 2);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, w * 1.15);
+  halo.addColorStop(0, `rgba(${glowRgb}, 0.28)`);
+  halo.addColorStop(1, `rgba(${glowRgb}, 0)`);
+  ctx.fillStyle = halo;
+  ctx.fillRect(cx - w * 1.2, cy - h * 1.2, w * 2.4, h * 2.4);
+
+  sprite.forEach((row, r) => {
+    for (let c = 0; c < row.length; c += 1) {
+      const color = ALIEN_PALETTE[row[c]];
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + c * px, y + r * px, px, px);
+      }
+    }
+  });
+  ctx.restore();
+}
+
+function createRng(seed) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function buildStarfield(w, h) {
+  const rand = createRng(4219);
+  const step = 8;
+  const dots = [];
+
+  // Crisp stars across the whole sky with subtle cool/warm tinting
+  const [warmWhite, coolBlue, warmAmber] = ['236, 232, 220', '175, 220, 255', '255, 224, 178'];
+  const starCount = Math.floor((w * h) / 6000);
+  for (let i = 0; i < starCount; i += 1) {
+    const x = Math.floor((rand() * w) / step) * step;
+    const y = Math.floor((rand() * h) / step) * step;
+    const pick = rand();
+    let rgb = warmWhite;
+    if (pick > 0.84) rgb = coolBlue;
+    else if (pick > 0.7) rgb = warmAmber;
+    dots.push({
+      x,
+      y,
+      r: rand() > 0.72 ? 1.8 : 1.15,
+      alpha: 0.32 + rand() * 0.48,
+      rgb,
+      twinkle: rand() > 0.6,
+      phase: rand() * Math.PI * 2,
+      speed: 0.0014 + rand() * 0.0022,
+    });
+  }
+
+  // Halftone nebula clusters with soft cosmic tints
+  const nebulaColors = ['129, 140, 248', '244, 114, 182', '45, 212, 191'];
+  const clusterCount = Math.max(9, Math.floor((w * h) / 95000));
+  for (let c = 0; c < clusterCount; c += 1) {
+    const cx = rand() * w;
+    const cy = rand() * h;
+    const rx = 30 + rand() * 56;
+    const ry = 20 + rand() * 36;
+    const rgb = nebulaColors[c % nebulaColors.length];
+    for (let gx = Math.floor((cx - rx) / step) * step; gx <= cx + rx; gx += step) {
+      for (let gy = Math.floor((cy - ry) / step) * step; gy <= cy + ry; gy += step) {
+        const dx = (gx - cx) / rx;
+        const dy = (gy - cy) / ry;
+        const d = Math.hypot(dx, dy);
+        if (d < 1 && rand() > d * 0.88) {
+          dots.push({
+            x: gx,
+            y: gy,
+            r: (1 - d) * 1.6 + 0.8,
+            alpha: (1 - d) * 0.32 + 0.12,
+            rgb,
+            twinkle: false,
+            phase: 0,
+            speed: 0,
+          });
+        }
+      }
+    }
+  }
+
+  // Halftone crescent moon (upper-left, warm lunar gold)
+  const mx = w * 0.13;
+  const my = h * 0.24;
+  const mr = Math.min(w, h) * 0.125;
+  const cutX = mx + mr * 0.56;
+  const cutY = my - mr * 0.08;
+  const cutR = mr * 0.88;
+  for (let gx = Math.floor((mx - mr) / step) * step; gx <= mx + mr; gx += step) {
+    for (let gy = Math.floor((my - mr) / step) * step; gy <= my + mr; gy += step) {
+      const dOuter = Math.hypot(gx - mx, gy - my);
+      const dInner = Math.hypot(gx - cutX, gy - cutY);
+      if (dOuter <= mr && dInner >= cutR * 0.96) {
+        const edge = Math.min(1, (dInner - cutR * 0.96) / (mr * 0.35));
+        dots.push({
+          x: gx,
+          y: gy,
+          r: 1.2 + edge * 1.6,
+          alpha: 0.38 + edge * 0.46,
+          rgb: '250, 232, 180',
+          twinkle: false,
+          phase: 0,
+          speed: 0,
+        });
+      }
+    }
+  }
+
+  // Halftone ringed planet / Saturn (lower-right, warm terracotta & champagne rings)
+  const px = w * 0.83;
+  const py = h * 0.82;
+  const pr = Math.min(w, h) * 0.14;
+  const cosA = Math.cos(-0.34);
+  const sinA = Math.sin(-0.34);
+  const span = pr * 2.15;
+  for (let gx = Math.floor((px - span) / step) * step; gx <= px + span; gx += step) {
+    for (let gy = Math.floor((py - span) / step) * step; gy <= py + span; gy += step) {
+      const dx = gx - px;
+      const dy = gy - py;
+      const dSphere = Math.hypot(dx, dy);
+      const rx = dx * cosA - dy * sinA;
+      const ry = dx * sinA + dy * cosA;
+      const ringDist = Math.hypot(rx / (pr * 1.88), ry / (pr * 0.46));
+      const inRing = ringDist >= 0.66 && ringDist <= 1.04 && (ry > 0 || dSphere > pr);
+      if (dSphere <= pr) {
+        const lightDist = Math.hypot((dx + pr * 0.35) / pr, (dy + pr * 0.35) / pr);
+        const shade = Math.max(0.25, 1 - lightDist * 0.6);
+        dots.push({
+          x: gx,
+          y: gy,
+          r: 1.2 + shade * 1.5,
+          alpha: 0.34 + shade * 0.46,
+          rgb: '235, 138, 100',
+          twinkle: false,
+          phase: 0,
+          speed: 0,
+        });
+      } else if (inRing) {
+        dots.push({
+          x: gx,
+          y: gy,
+          r: 1.65,
+          alpha: 0.58,
+          rgb: '248, 218, 168',
+          twinkle: false,
+          phase: 0,
+          speed: 0,
+        });
+      }
+    }
+  }
+
+  // Small distant halftone planet (upper-right, cool Neptune cyan)
+  const sx = w * 0.86;
+  const sy = h * 0.18;
+  const sr = Math.min(w, h) * 0.045;
+  for (let gx = Math.floor((sx - sr) / step) * step; gx <= sx + sr; gx += step) {
+    for (let gy = Math.floor((sy - sr) / step) * step; gy <= sy + sr; gy += step) {
+      const dx = gx - sx;
+      const dy = gy - sy;
+      if (Math.hypot(dx, dy) <= sr) {
+        const ldist = Math.hypot((dx + sr * 0.3) / sr, (dy + sr * 0.3) / sr);
+        const light = Math.max(0.25, 1 - ldist * 0.7);
+        dots.push({
+          x: gx,
+          y: gy,
+          r: 1.1 + light * 1.2,
+          alpha: 0.32 + light * 0.44,
+          rgb: '110, 198, 245',
+          twinkle: false,
+          phase: 0,
+          speed: 0,
+        });
+      }
+    }
+  }
+
+  // Halftone tilted spiral galaxy (upper-center)
+  const gx0 = w * 0.5;
+  const gy0 = h * 0.16;
+  const gRadius = Math.min(w, h) * 0.155;
+  const gCos = Math.cos(-0.32);
+  const gSin = Math.sin(-0.32);
+  for (let x = Math.floor((gx0 - gRadius) / step) * step; x <= gx0 + gRadius; x += step) {
+    for (let y = Math.floor((gy0 - gRadius) / step) * step; y <= gy0 + gRadius; y += step) {
+      const dx = x - gx0;
+      const dy = y - gy0;
+      const lx = dx * gCos - dy * gSin;
+      const ly = (dx * gSin + dy * gCos) * 2.15;
+      const rNorm = Math.hypot(lx, ly) / gRadius;
+      if (rNorm <= 1) {
+        const theta = Math.atan2(ly, lx);
+        const arm = Math.cos(2 * (theta - rNorm * 4.4));
+        const core = Math.exp(-rNorm * rNorm * 11);
+        const intensity = Math.max(core, ((arm + 1) * 0.5) ** 2.4 * (1 - rNorm * 0.85));
+        if (intensity > 0.24) {
+          let rgb = '147, 197, 253';
+          if (core > 0.35) rgb = '254, 240, 199';
+          else if (rNorm < 0.62) rgb = '216, 148, 245';
+          dots.push({
+            x,
+            y,
+            r: 0.95 + intensity * 1.65,
+            alpha: 0.22 + intensity * 0.62,
+            rgb,
+            twinkle: core > 0.55 || (intensity > 0.5 && rand() > 0.78),
+            phase: rand() * Math.PI * 2,
+            speed: 0.0012 + rand() * 0.0018,
+          });
+        }
+      }
+    }
+  }
+
+  return dots;
+}
+
+function drawUfo(ctx, x, y, px, activeLight, adobeBadge) {
+  UFO_SPRITE.forEach((row, r) => {
+    for (let c = 0; c < row.length; c += 1) {
+      const ch = row[c];
+      if (ch !== '.') {
+        let color = UFO_PALETTE[ch];
+        if (!color && ch >= '1' && ch <= '5') {
+          const idx = Number(ch) - 1;
+          color = idx === activeLight ? '#ff7c6e' : '#eb1000';
+        }
+        if (color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(x + c * px, y + r * px, px, px);
+        }
+      }
+    }
+  });
+
+  if (adobeBadge) {
+    const badgeSize = Math.round(10 * px);
+    const bx = Math.round(x + (UFO_SPRITE[0].length * px - badgeSize) / 2);
+    const by = Math.round(y + 2.5 * px);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(adobeBadge, bx, by, badgeSize, badgeSize);
+  }
+}
+
+function mountSpaceScene(block) {
+  const canvas = block.querySelector('.nash-login-bg');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const adobeBadge = buildAdobeBadge();
+  const alienStates = HIDDEN_ALIENS.map(() => ({ opacity: 0 }));
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let w = 0;
+  let h = 0;
+  let dots = [];
+  let rafId = 0;
+  const ship = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    targetX: 0,
+    targetY: 0,
+    hasPointer: false,
+    initialized: false,
+  };
+
+  const homePos = () => ({
+    x: w <= 820 ? w * 0.5 : w * 0.31,
+    y: w <= 820 ? h * 0.88 : h * 0.76,
+  });
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = block.clientWidth || window.innerWidth;
+    h = block.clientHeight || window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    dots = buildStarfield(w, h);
+    const home = homePos();
+    if (!ship.initialized) {
+      ship.x = home.x;
+      ship.y = home.y;
+      ship.targetX = home.x;
+      ship.targetY = home.y;
+      ship.initialized = true;
+    } else if (!ship.hasPointer) {
+      ship.targetX = home.x;
+      ship.targetY = home.y;
+    }
+  };
+
+  const onPointerMove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    ship.targetX = e.clientX - rect.left;
+    ship.targetY = e.clientY - rect.top;
+    ship.hasPointer = true;
+  };
+
+  const onPointerLeave = () => {
+    const home = homePos();
+    ship.targetX = home.x;
+    ship.targetY = home.y;
+    ship.hasPointer = false;
+  };
+
+  const render = (t) => {
+    ctx.fillStyle = '#141413';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw halftone sky, moon, and planets
+    for (let i = 0; i < dots.length; i += 1) {
+      const d = dots[i];
+      const a = d.twinkle && !reducedMotion
+        ? d.alpha * (0.6 + 0.4 * Math.sin(t * d.speed + d.phase))
+        : d.alpha;
+      ctx.fillStyle = `rgba(${d.rgb || '228, 224, 212'}, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const px = w < 640 ? 2.5 : 3;
+    const shipW = UFO_SPRITE[0].length * px;
+    const shipH = UFO_SPRITE.length * px;
+
+    // Reveal hidden pixel-art aliens only when the cursor or UFO comes close
+    const revealRadius = 210;
+    HIDDEN_ALIENS.forEach((alien, i) => {
+      const ax = w * alien.rx;
+      const ay = h * alien.ry;
+      const dPointer = ship.hasPointer
+        ? Math.hypot(ship.targetX - ax, ship.targetY - ay)
+        : Infinity;
+      const dShip = Math.hypot(ship.x - ax, ship.y - ay);
+      const nearest = Math.min(dPointer, dShip);
+      const targetOpacity = nearest < revealRadius
+        ? Math.min(1, (revealRadius - nearest) / (revealRadius * 0.55))
+        : 0;
+      const st = alienStates[i];
+      st.opacity += (targetOpacity - st.opacity) * 0.08;
+      if (st.opacity > 0.01) {
+        const floatY = reducedMotion ? 0 : Math.sin(t * 0.003 + alien.phase) * 4;
+        const popY = (1 - st.opacity) * 10;
+        drawAlien(ctx, alien.sprite, ax, ay + floatY + popY, px, st.opacity, alien.glow);
+      }
+    });
+
+    // Zero-G spaceship thrust toward the pointer: builds real speed, gets
+    // right up close to the cursor, and glides onward with space momentum.
+    if (!reducedMotion) {
+      const dx = ship.targetX - ship.x;
+      const dy = ship.targetY - ship.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 24) {
+        const thrust = Math.min(0.055, dist * 0.00022);
+        ship.vx += (dx / dist) * thrust;
+        ship.vy += (dy / dist) * thrust;
+      }
+      ship.vx *= 0.968;
+      ship.vy *= 0.968;
+      const speed = Math.hypot(ship.vx, ship.vy);
+      if (speed > 4.5) {
+        ship.vx = (ship.vx / speed) * 4.5;
+        ship.vy = (ship.vy / speed) * 4.5;
+      }
+      ship.x += ship.vx;
+      ship.y += ship.vy;
+    }
+
+    const bob = reducedMotion ? 0 : Math.sin(t * 0.0024) * 3;
+    const cx = Math.round(ship.x);
+    const cy = Math.round(ship.y + bob);
+    const tilt = reducedMotion ? 0 : Math.max(-0.26, Math.min(0.26, ship.vx * 0.045));
+
+    // Soft cyan UFO hover beam glow underneath
+    const glow = ctx.createRadialGradient(
+      cx,
+      cy + shipH * 0.35,
+      3,
+      cx,
+      cy + shipH * 0.35,
+      shipW * 0.72,
+    );
+    glow.addColorStop(0, 'rgba(102, 214, 255, 0.24)');
+    glow.addColorStop(1, 'rgba(102, 214, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - shipW, cy - shipH * 0.6, shipW * 2, shipH * 2);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+    const activeLight = reducedMotion ? 2 : Math.floor(t / 180) % 5;
+    drawUfo(ctx, Math.round(-shipW / 2), Math.round(-shipH / 2), px, activeLight, adobeBadge);
+    ctx.restore();
+
+    if (!reducedMotion) rafId = window.requestAnimationFrame(render);
+  };
+
+  resize();
+  render(0);
+  window.addEventListener('resize', resize);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.addEventListener('mouseleave', onPointerLeave);
+
+  // Stop animation if the login block is removed from DOM
+  const observer = new MutationObserver(() => {
+    if (!document.body.contains(block)) {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', onPointerLeave);
+      observer.disconnect();
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
 }
 
 export default async function decorate(block) {
@@ -32,14 +612,14 @@ export default async function decorate(block) {
   });
 
   block.innerHTML = `
-    <div class="nash-login-bg"></div>
+    <canvas class="nash-login-bg" aria-hidden="true"></canvas>
     <div class="nash-login-scrim" aria-hidden="true"></div>
     <div class="nash-login-content">
       <div class="nash-login-brand">
         <div class="nash-login-logo-row">
           <span class="nash-login-mark" aria-hidden="true">
-            <svg width="38" height="38" viewBox="0 0 240 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Adobe">
-              <rect height="234" rx="42.5" width="240" fill="#fa0f00"/>
+            <svg width="36" height="36" viewBox="0 0 240 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Adobe">
+              <rect height="234" rx="28" width="240" fill="#dc3b2b"/>
               <path fill="#fff" d="M186.617 175.95h-28.506a6.243 6.243 0 0 1-5.847-3.769l-30.947-72.359a1.364 1.364 0 0 0-2.611-.034L99.42 145.731a1.635 1.635 0 0 0 1.506 2.269h21.2a3.27 3.27 0 0 1 3.01 1.994l9.281 20.655a3.812 3.812 0 0 1-3.507 5.301H53.734a3.518 3.518 0 0 1-3.213-4.904l49.09-116.902A6.639 6.639 0 0 1 105.843 50h28.314a6.628 6.628 0 0 1 6.232 4.144l49.43 116.902a3.517 3.517 0 0 1-3.202 4.904z"/>
             </svg>
           </span>
@@ -48,6 +628,7 @@ export default async function decorate(block) {
         <h1 class="nash-login-title"><span>Understand the opportunity.</span><span>Shape the solution. Share it.</span></h1>
       </div>
       <div class="nash-login-card">
+        <span class="nash-login-kicker">Adobe SSO</span>
         <h2 class="nash-login-heading">Sign in</h2>
         <p class="nash-login-subhead">Use your Adobe account to continue.</p>
         <button class="nash-login-sso" type="button">Sign in with Adobe</button>
@@ -57,5 +638,5 @@ export default async function decorate(block) {
   `;
 
   block.querySelector('.nash-login-sso').addEventListener('click', () => oktaLogin());
-  setBackground(block);
+  mountSpaceScene(block);
 }
