@@ -878,11 +878,14 @@ export default async function decorate(block) {
         <h1 class="nash-login-title"><span>Understand the opportunity.</span><span>Shape the solution. Share it.</span></h1>
       </div>
       <div class="nash-login-card">
-        <span class="nash-login-kicker">Adobe SSO</span>
-        <h2 class="nash-login-heading">Sign in</h2>
-        <p class="nash-login-subhead">Use your Adobe account to continue.</p>
-        <button class="nash-login-sso" type="button">Sign in with Adobe</button>
-        <p class="nash-login-help">Access is limited to Adobe employees.</p>
+        <span class="nash-login-kicker"><span class="nash-login-dot" aria-hidden="true"></span>Adobe SSO &middot; Okta</span>
+        <h2 class="nash-login-heading">Sign in to Nash</h2>
+        <p class="nash-login-subhead">Use your Adobe account to access qualification reports and workspace tools.</p>
+        <button class="nash-login-sso" type="button">
+          <span>Sign in with Adobe</span>
+          <span class="nash-login-arrow" aria-hidden="true">&rarr;</span>
+        </button>
+        <p class="nash-login-help">Access is restricted to Adobe employees.</p>
       </div>
     </div>
   `;
