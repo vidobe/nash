@@ -186,16 +186,27 @@ export async function streamQualification({
     if (FLUFFYPACK_SLUG) body.fluffyPackSlug = FLUFFYPACK_SLUG;
     if (previousResponseId) body.previousResponseId = previousResponseId;
 
-    const response = await fetch(`${FJ_BASE_URL}/api/v1/stream`, {
+    const postStream = (authToken) => fetch(`${FJ_BASE_URL}/api/v1/stream`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${authToken}`,
         Accept: 'text/event-stream',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
       signal,
     });
+
+    let response = await postStream(token);
+    if (response.status === 401 && !explicitToken) {
+      const refreshed = await ensureFreshToken({ force: true });
+      throwIfAborted(signal);
+      if (refreshed) response = await postStream(refreshed);
+    }
+
+    if (response.status === 401) {
+      throw new Error('Your FluffyJaws session expired (401). Please sign out and sign back in.');
+    }
 
     if (!response.ok || !response.body) {
       throw new Error(`FluffyJaws request failed (${response.status})`);

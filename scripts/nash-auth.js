@@ -174,11 +174,11 @@ export async function handleRedirectCallback() {
 }
 
 /** Returns a valid access token, refreshing if needed; null if not logged in. */
-export async function ensureFreshToken({ minValidityMs = 0 } = {}) {
+export async function ensureFreshToken({ minValidityMs = 0, force = false } = {}) {
   const a = read();
   if (!a || !a.accessToken) return null;
-  if (Date.now() + minValidityMs < a.expires) return a.accessToken;
-  const stillValid = Date.now() < a.expires;
+  if (!force && Date.now() + minValidityMs < a.expires) return a.accessToken;
+  const stillValid = !force && Date.now() < a.expires;
   if (!a.refreshToken) return stillValid ? a.accessToken : null;
 
   const body = new URLSearchParams({
