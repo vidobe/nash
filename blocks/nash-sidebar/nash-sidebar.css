@@ -93,18 +93,46 @@ html[data-theme="dark"] .nash-sidebar {
 /* ── Nav ─────────────────────────────────────────────── */
 
 .nash-sidebar .nash-sidebar-nav {
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow-y: auto;
+  min-height: 0;
+  overflow: hidden;
   padding: 8px 0 0;
-  scrollbar-width: none;
-}
-
-.nash-sidebar .nash-sidebar-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .nash-sidebar .nash-sidebar-section {
+  flex-shrink: 0;
   padding: 10px;
+}
+
+.nash-sidebar .nash-sidebar-assess {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nash-sidebar .nash-sidebar-opportunities {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.nash-sidebar .nash-sidebar-opportunity-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+  scrollbar-width: none;
+}
+
+.nash-sidebar .nash-sidebar-opportunity-list::-webkit-scrollbar {
+  display: none;
 }
 
 .nash-sidebar .nash-sidebar-label {
