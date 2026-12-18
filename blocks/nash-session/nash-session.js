@@ -64,6 +64,7 @@ const renderBindings = new WeakMap();
 const chatIntakes = new WeakMap();
 
 function disposeRenderedSession(block) {
+  isRunning = false;
   renderBindings.get(block)?.abort();
   renderBindings.delete(block);
   closeChatIntake(block);
@@ -3377,12 +3378,6 @@ export default async function decorate(block) {
   const opportunity = params.get('opportunity');
   const assessment = id ? getAssessment(id) : null;
 
-  // A live FluffyJaws stream can't survive a full page load, so warn before the
-  // user navigates away mid-run unless the run is executing remotely in App Builder.
-  window.addEventListener('beforeunload', (e) => {
-    if (isRunning && !current?.remoteJobId) { e.preventDefault(); e.returnValue = ''; }
-  });
-
   if (assessment) {
     // autoRun only takes effect when there's no report yet, so a finished
     // assessment just re-opens, while an unfinished one restarts automatically.
@@ -3410,15 +3405,6 @@ export default async function decorate(block) {
       current = null;
       previousResponseId = null;
       renderLauncher(block, name);
-    }
-  });
-
-  document.addEventListener('nash:before-route', (event) => {
-    if (!block.isConnected || !isRunning || current?.remoteJobId) return;
-    // Keep an active generation attached unless the user explicitly chooses to leave it.
-    // eslint-disable-next-line no-alert
-    if (!window.confirm('An assessment is still running. Leave it and open another assessment?')) {
-      event.preventDefault();
     }
   });
 
