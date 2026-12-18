@@ -2817,11 +2817,25 @@ async function runExperimentalAssessment(block, attempt = 1) {
   }
 }
 
-/* The Fluffy panel next to a report opens with the intake answers and an invitation to ask. */
+/* The Fluffy panel next to a report opens with the intake answers, an invitation
+   to ask, and any persisted chat turns from earlier in this assessment. */
 function seedReportThread(block, a) {
   const thread = block.querySelector('.nash-session-thread');
   if (!thread) return;
   addMessage(thread, 'assistant', `${intakeRecapHtml(a, escapeHtml)}<p>Ask me anything about the <strong>${escapeHtml(a.company)}</strong> assessment above — scope, risks, competitors, next steps.</p>`, { scroll: false });
+  const history = Array.isArray(a.messages) ? a.messages : [];
+  history.forEach((entry) => {
+    if (!entry || !entry.content) return;
+    if (entry.role === 'user') {
+      addMessage(thread, 'user', escapeHtml(entry.content), { scroll: false });
+    } else if (entry.role === 'assistant') {
+      const bubble = addMessage(thread, 'assistant', renderMarkdown(entry.content), { scroll: false });
+      if (entry.patch && isCanonicalAssessment(a.assessmentView) && !a.published) {
+        mountPatchCard(block, bubble, entry.patch, entry);
+      }
+    }
+  });
+  if (history.length) scrollToBottom(thread);
 }
 
 /* A report-less assessment is set up as one conversation with Fluffy in the assessment
@@ -3007,9 +3021,8 @@ export function renderAssessment(block, record, autoRun = false) {
     }
   }, { signal: bindings.signal });
 
-  // Always open on a clean thread — prior chat history is not replayed (the
-  // report is the focus). Closing the workspace keeps this thread and its draft.
-  // Past messages are still kept for re-run context.
+  // Replay any persisted chat history for completed reports; closing the
+  // workspace keeps the thread and draft, and messages also feed re-run context.
   const willAutoRun = autoRun && !hasReport;
   // An interrupted run (status 'running', no report yet) resumes straight into the
   // assessment; any other draft opens the chat intake with Fluffy, which resumes
@@ -3162,9 +3175,10 @@ function refreshReportInPlace(block, a) {
   if (a.publishedUrl) publishAutomatically(block);
 }
 
-function mountPatchCard(block, bubble, patch) {
+function mountPatchCard(block, bubble, patch, msgEntry = null) {
+  const alreadyApplied = Boolean(msgEntry?.patchApplied);
   const card = document.createElement('div');
-  card.className = 'nash-patch-card';
+  card.className = `nash-patch-card${alreadyApplied ? ' is-applied' : ''}`;
   const items = patch.changes.length
     ? `<ul class="nash-patch-card__list">${patch.changes.map((c) => `<li>${c.label ? `<strong>${escapeHtml(c.label)}:</strong> ` : ''}${escapeHtml(c.detail)}</li>`).join('')}</ul>`
     : '';
@@ -3173,14 +3187,14 @@ function mountPatchCard(block, bubble, patch) {
     : '';
   card.innerHTML = `
     <div class="nash-patch-card__head">
-      <span class="nash-patch-card__kicker">Proposed update</span>
+      <span class="nash-patch-card__kicker">${alreadyApplied ? 'Applied · SC override' : 'Proposed update'}</span>
       <strong class="nash-patch-card__title">${escapeHtml(patch.summary)}</strong>
     </div>
     ${items}
     ${reason}
     <div class="nash-patch-card__actions">
-      <button type="button" class="nash-patch-card__apply">Apply to report</button>
-      <span class="nash-patch-card__status" aria-live="polite"></span>
+      ${alreadyApplied ? '' : '<button type="button" class="nash-patch-card__apply">Apply to report</button>'}
+      <span class="nash-patch-card__status" aria-live="polite">${alreadyApplied ? 'Report updated' : ''}</span>
     </div>
   `;
   bubble.appendChild(card);
@@ -3188,6 +3202,7 @@ function mountPatchCard(block, bubble, patch) {
   const kicker = card.querySelector('.nash-patch-card__kicker');
   const applyBtn = card.querySelector('.nash-patch-card__apply');
   const statusEl = card.querySelector('.nash-patch-card__status');
+  if (!applyBtn) return;
   let undoSnapshot = null;
 
   applyBtn.addEventListener('click', () => {
@@ -3202,6 +3217,7 @@ function mountPatchCard(block, bubble, patch) {
         assessmentView: restored,
         reportRev: Date.now(),
       };
+      if (msgEntry) msgEntry.patchApplied = false;
       chatGrounded = false;
       previousResponseId = null;
       persist(current);
@@ -3225,6 +3241,7 @@ function mountPatchCard(block, bubble, patch) {
         reportRev: Date.now(),
         notesSinceRun: false,
       };
+      if (msgEntry) msgEntry.patchApplied = true;
       chatGrounded = false;
       previousResponseId = null;
       persist(current);
@@ -3286,8 +3303,17 @@ async function send(block, text) {
   const needsContext = !!(current.reportMarkdown || current.report || current.reportHtml);
   const activeView = assessmentWorkspaceFor(block)?.getContext();
   const viewContext = activeView ? `\n\nThe analyst is viewing: ${activeView}.` : '';
+  const priorTurns = !chatGrounded && current.messages.length > 1
+    ? current.messages.slice(0, -1).slice(-10)
+      .filter((m) => m && m.content)
+      .map((m) => `${m.role === 'user' ? 'Analyst' : 'Fluffy'}: ${m.content}`)
+      .join('\n\n')
+      .slice(-6000)
+    : '';
+  const historyContext = priorTurns
+    ? `\n\n=== PRIOR DISCUSSION ===\n${priorTurns}` : '';
   const payload = needsContext
-    ? `${buildChatContext(current)}${viewContext}${docsText}\n\n---\n\nMy question: ${question}`
+    ? `${buildChatContext(current)}${viewContext}${historyContext}${docsText}\n\n---\n\nMy question: ${question}`
     : `${question}${docsText}`;
 
   const composer = block.querySelector('.nash-session-composer');
@@ -3331,10 +3357,15 @@ async function send(block, text) {
       chatGrounded = true;
       const { cleanMarkdown, patch } = extractAssessmentPatch(content);
       bubble.innerHTML = renderMarkdown(cleanMarkdown || content);
+      const msgEntry = {
+        role: 'assistant',
+        content: cleanMarkdown || content,
+        ...(patch ? { patch, patchApplied: false } : {}),
+      };
+      current.messages.push(msgEntry);
       if (patch && isCanonicalAssessment(current.assessmentView) && !current.published) {
-        mountPatchCard(block, bubble, patch);
+        mountPatchCard(block, bubble, patch, msgEntry);
       }
-      current.messages.push({ role: 'assistant', content: cleanMarkdown || content });
       current.previousResponseId = previousResponseId;
       persist(current);
       scrollToBottom(thread);
