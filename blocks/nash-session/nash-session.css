@@ -11196,16 +11196,16 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 /* Hide top-bar Share when editorial right rail is visible; show when Fluffy chat opens or on narrow viewports */
-.nash-session .nash-session-assess-head--ed .nash-session-share {
+.nash-session .nash-session-assess-head--editorial .nash-session-share {
   display: none;
 }
 
-.nash-session.nash-session--workspace-open .nash-session-assess-head--ed .nash-session-share {
+.nash-session.nash-session--workspace-open .nash-session-assess-head--editorial .nash-session-share {
   display: inline-flex;
 }
 
-@media (width <= 1280px) {
-  .nash-session .nash-session-assess-head--ed .nash-session-share {
+@media (width <= 1040px) {
+  .nash-session .nash-session-assess-head--editorial .nash-session-share {
     display: inline-flex;
   }
 }
