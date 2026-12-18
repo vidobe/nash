@@ -8219,10 +8219,17 @@ html[data-theme="dark"] .nash-session.nash-session--workspace > .nash-session-wo
 }
 
 .nash-session.nash-session--workspace .nash-session-workspace__chat .nash-session-bubble {
-  padding-top: 0;
   font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
   font-size: 14.5px;
   line-height: 1.65;
+}
+
+.nash-session.nash-session--workspace .nash-session-workspace__chat .nash-session-msg.assistant .nash-session-bubble {
+  padding-top: 0;
+}
+
+.nash-session.nash-session--workspace .nash-session-workspace__chat .nash-session-msg.user .nash-session-bubble {
+  padding: 10px 14px;
 }
 
 .nash-session.nash-session--workspace .nash-session-workspace__chat .nash-session-bubble p {
