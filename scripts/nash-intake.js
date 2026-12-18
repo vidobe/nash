@@ -279,9 +279,103 @@ export function normalizeQuestions(questions = [], { catalog = [], max = MAX_QUE
   });
 }
 
+const SOLUTION_SIGNALS = [
+  {
+    slugs: ['aem', 'aem-sites'],
+    pattern: /\b(?:cms|wcm|web\s+content\s+management|aem\s+sites|experience\s+manager\s+sites|headless\s+cms|dxp)\b/i,
+    reason: 'Matches CMS / web content management requirements',
+  },
+  {
+    slugs: ['aem-assets'],
+    pattern: /\b(?:dam|digital\s+asset\s+management|aem\s+assets|experience\s+manager\s+assets|asset\s+management|media\s+library)\b/i,
+    reason: 'Matches DAM / digital asset management requirements',
+  },
+  {
+    slugs: ['aem-forms'],
+    pattern: /\b(?:aem\s+forms|adaptive\s+forms|digital\s+enrollment|form\s+management)\b/i,
+    reason: 'Matches forms and digital enrollment requirements',
+  },
+  {
+    slugs: ['commerce', 'adobe-commerce'],
+    pattern: /\b(?:e\s?commerce|adobe\s+commerce|magento|b2b\s+commerce|storefront\s+checkout)\b/i,
+    reason: 'Matches digital commerce requirements',
+  },
+  {
+    slugs: ['rtcdp'],
+    pattern: /\b(?:rt\s?cdp|real\s+time\s+cdp|customer\s+data\s+platform)\b/i,
+    reason: 'Matches customer data platform requirements',
+  },
+  {
+    slugs: ['cja'],
+    pattern: /\b(?:cja|customer\s+journey\s+analytics)\b/i,
+    reason: 'Matches customer journey analytics requirements',
+  },
+  {
+    slugs: ['analytics', 'adobe-analytics'],
+    pattern: /\b(?:adobe\s+analytics|web\s+analytics)\b/i,
+    reason: 'Matches digital analytics requirements',
+  },
+  {
+    slugs: ['journey-optimizer'],
+    pattern: /\b(?:ajo|journey\s+optimizer|omnichannel\s+journey)\b/i,
+    reason: 'Matches journey orchestration requirements',
+  },
+  {
+    slugs: ['target', 'adobe-target'],
+    pattern: /\b(?:adobe\s+target|a\/b\s+testing|personalisation\s+engine|personalization\s+engine)\b/i,
+    reason: 'Matches experimentation and personalisation requirements',
+  },
+  {
+    slugs: ['workfront'],
+    pattern: /\b(?:workfront|work\s+management|creative\s+workflow)\b/i,
+    reason: 'Matches work management and workflow requirements',
+  },
+  {
+    slugs: ['marketo'],
+    pattern: /\b(?:marketo|marketing\s+automation)\b/i,
+    reason: 'Matches B2B marketing automation requirements',
+  },
+  {
+    slugs: ['campaign', 'adobe-campaign'],
+    pattern: /\b(?:adobe\s+campaign|campaign\s+management)\b/i,
+    reason: 'Matches campaign management requirements',
+  },
+];
+
+/**
+ * Deterministic solution matching from filenames and customer text so obvious
+ * products (such as CMS -> AEM Sites, DAM -> AEM Assets) are pre-selected even
+ * when FluffyJaws fails or returns an empty recommendation list.
+ */
+export function inferSolutionsFromMaterial({
+  fileNames = [], material = '', catalog = [],
+} = {}) {
+  const slugs = new Set(catalog.map((solution) => solution.slug));
+  if (!slugs.size) return [];
+  const normalize = (value) => String(value || '').replace(/[_-]+/g, ' ');
+  const nameText = fileNames.map(normalize).join(' ');
+  const bodyText = normalize(material).slice(0, 24000);
+  const found = [];
+  const addFrom = (haystack) => {
+    if (!haystack.trim()) return;
+    SOLUTION_SIGNALS.forEach((signal) => {
+      if (found.length >= 4) return;
+      const slug = signal.slugs.find((candidate) => slugs.has(candidate));
+      if (!slug || found.some((entry) => entry.slug === slug)) return;
+      if (signal.pattern.test(haystack)) {
+        found.push({ slug, reason: signal.reason });
+      }
+    });
+  };
+  addFrom(nameText);
+  addFrom(bodyText);
+  return found;
+}
+
 /** Keeps only what the intake can show and use; unknown slugs and dimensions are dropped. */
 export function normalizeIntake(raw, {
   catalog = [], opportunity = '', requirements = null, hasDocuments = true,
+  fileNames = [], material = '',
 } = {}) {
   const slugs = new Set(catalog.map((solution) => solution.slug));
   const recommended = [];
@@ -291,6 +385,11 @@ export function normalizeIntake(raw, {
     if (recommended.some((entry) => entry.slug === slug)) return;
     recommended.push({ slug, reason: words(item?.reason, 120) });
   });
+  if (!recommended.length && (fileNames.length || material)) {
+    inferSolutionsFromMaterial({ fileNames, material, catalog }).forEach((entry) => {
+      recommended.push(entry);
+    });
+  }
   const facts = (Array.isArray(raw?.facts) ? raw.facts : [])
     .map((fact) => ({ label: words(fact?.label, 32), value: words(fact?.value, 240) }))
     .filter((fact) => fact.label && fact.value && !/^requirements?$/i.test(fact.label))
@@ -317,10 +416,13 @@ export function normalizeIntake(raw, {
 }
 
 /** The intake to continue with when FluffyJaws could not read the material. */
-export function fallbackIntake({ opportunity = '', requirements = null, hasDocuments = true } = {}) {
+export function fallbackIntake({
+  opportunity = '', requirements = null, hasDocuments = true,
+  catalog = [], fileNames = [], material = '',
+} = {}) {
   return {
     ...normalizeIntake({ questions: FALLBACK_QUESTIONS }, {
-      opportunity, requirements, hasDocuments,
+      catalog, opportunity, requirements, hasDocuments, fileNames, material,
     }),
     fallback: true,
   };

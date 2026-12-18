@@ -690,11 +690,13 @@ function scrollToBottom(thread) {
   scroller.scrollTop = scroller.scrollHeight;
 }
 
+const PIXEL_N_AVATAR = '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="3" width="2" height="10"/><rect x="5" y="4" width="2" height="2"/><rect x="6" y="6" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="9" y="10" width="2" height="2"/><rect x="11" y="3" width="2" height="10"/></svg>';
+
 function addMessage(thread, role, html, { scroll = true } = {}) {
   const msg = document.createElement('div');
   msg.className = `nash-session-msg ${role}`;
   msg.innerHTML = role === 'assistant'
-    ? `<div class="nash-session-avatar" aria-hidden="true">N</div><div class="nash-session-bubble">${html}</div>`
+    ? `<div class="nash-session-avatar" aria-hidden="true">${PIXEL_N_AVATAR}</div><div class="nash-session-bubble">${html}</div>`
     : `<div class="nash-session-bubble">${html}</div>`;
   thread.append(msg);
   if (scroll) scrollToBottom(thread);
@@ -704,7 +706,7 @@ function addMessage(thread, role, html, { scroll = true } = {}) {
 function typingIndicator(thread) {
   const msg = document.createElement('div');
   msg.className = 'nash-session-msg assistant';
-  msg.innerHTML = '<div class="nash-session-avatar" aria-hidden="true">N</div><div class="nash-session-bubble"><span class="nash-session-typing"><i></i><i></i><i></i></span></div>';
+  msg.innerHTML = `<div class="nash-session-avatar" aria-hidden="true">${PIXEL_N_AVATAR}</div><div class="nash-session-bubble"><span class="nash-session-typing"><i></i><i></i><i></i></span></div>`;
   thread.append(msg);
   scrollToBottom(thread);
   return msg;

@@ -13,10 +13,12 @@ import { assessmentTitle } from '../../scripts/da-doc.js';
 import { PILLARS, SOLUTION_PILLARS, SOLUTION_TILES } from '../nash-solutions/nash-solutions.js';
 import {
   INTAKE_DIMENSIONS, INTAKE_VERSION, answerCounts, answeredLines, buildIntakePrompt,
-  buildNotesPrompt, carryOverAnswers, evidencedDimensions, fallbackIntake, intakeChatContext,
-  intakeDimension, normalizeIntake, normalizeNoteAnswers, parseIntakeAnswer, requirementSummary,
-  tidyAnswer,
+  buildNotesPrompt, carryOverAnswers, evidencedDimensions, fallbackIntake,
+  inferSolutionsFromMaterial, intakeChatContext, intakeDimension, normalizeIntake,
+  normalizeNoteAnswers, parseIntakeAnswer, requirementSummary, tidyAnswer,
 } from '../../scripts/nash-intake.js';
+
+const PIXEL_N = '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="3" width="2" height="10"/><rect x="5" y="4" width="2" height="2"/><rect x="6" y="6" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="9" y="10" width="2" height="2"/><rect x="11" y="3" width="2" height="10"/></svg>';
 
 const MATERIAL_CHARS = 120000;
 const QUESTION_CONTEXT_CHARS = 60000;
@@ -219,7 +221,7 @@ export function mountIntake(block, {
     const continues = role === 'assistant' && previous?.classList.contains('assistant');
     msg.className = `nash-session-msg ${role}${continues ? ' assistant-cont' : ''}`;
     msg.innerHTML = role === 'assistant' && !continues
-      ? `<div class="nash-session-avatar" aria-hidden="true">N</div><div class="nash-session-bubble">${html}</div>`
+      ? `<div class="nash-session-avatar" aria-hidden="true">${PIXEL_N}</div><div class="nash-session-bubble">${html}</div>`
       : `<div class="nash-session-bubble">${html}</div>`;
     log.append(msg);
     follow(msg);
@@ -938,6 +940,7 @@ export function mountIntake(block, {
     const previous = questions();
     const answeredBefore = answeredLines(previous, iv.answers);
     const attachments = attachmentsFor(list);
+    const fileNames = list.map((file) => file.name);
     let parsed = null;
     let failure = '';
     if (!isAuthenticated()) failure = 'not-connected';
@@ -960,7 +963,12 @@ export function mountIntake(block, {
           signal: life.signal,
         });
         parsed = normalizeIntake(parseIntakeAnswer(answer), {
-          catalog: solutions, opportunity: a.opportunity, requirements, hasDocuments,
+          catalog: solutions,
+          opportunity: a.opportunity,
+          requirements,
+          hasDocuments,
+          fileNames,
+          material,
         });
       } catch (error) {
         if (aborted()) throw error;
@@ -971,7 +979,12 @@ export function mountIntake(block, {
     }
     if (aborted()) return;
     const intake = parsed || fallbackIntake({
-      opportunity: a.opportunity, requirements, hasDocuments,
+      opportunity: a.opportunity,
+      requirements,
+      hasDocuments,
+      catalog: solutions,
+      fileNames,
+      material,
     });
     // Reading again: what the analyst already answered stays, under the same question ids.
     if (answeredBefore.length) {
@@ -1399,6 +1412,19 @@ export function mountIntake(block, {
     } : {});
     syncHead();
     if (!iv.scopeConfirmed) {
+      if (!iv.scope.length && list.length) {
+        const inferred = inferSolutionsFromMaterial({
+          fileNames: list.map((file) => file.name),
+          catalog: solutions,
+        });
+        if (inferred.length) {
+          iv.scope = inferred.map((item) => item.slug);
+          if (!a.intake.recommendedSolutions?.length) {
+            a.intake.recommendedSolutions = inferred;
+          }
+          save();
+        }
+      }
       setPhase('scope');
       postScopeCard('Confirm the Adobe solutions to assess.');
       return;

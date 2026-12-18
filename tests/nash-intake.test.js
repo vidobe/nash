@@ -318,3 +318,33 @@ test('typed answers are tidied', () => {
   assert.equal(tidyAnswer('  approved for next year.  '), 'Approved for next year');
   assert.equal(tidyAnswer(''), '');
 });
+
+test('fallback and empty intakes infer obvious solutions from filenames and material', () => {
+  const liveCatalog = [
+    { slug: 'aem', name: 'AEM Sites' },
+    { slug: 'aem-assets', name: 'AEM Assets' },
+    { slug: 'workfront', name: 'Adobe Workfront' },
+  ];
+  const fallback = fallbackIntake({
+    opportunity: 'GBI',
+    catalog: liveCatalog,
+    fileNames: [
+      'GBI_CMS_Vendor_Analysis_Template_Final (2).xlsx',
+      'GBI_DAM_Vendor_Analysis_Template_Final (2).xlsx',
+    ],
+  });
+  assert.deepEqual(
+    fallback.recommendedSolutions.map((item) => item.slug),
+    ['aem', 'aem-assets'],
+  );
+
+  const emptyModel = normalizeIntake({ recommendedSolutions: [] }, {
+    catalog: CATALOG,
+    fileNames: ['Acme_CMS_RFP.pdf'],
+    material: 'The team also needs digital asset management and Workfront.',
+  });
+  assert.deepEqual(
+    emptyModel.recommendedSolutions.map((item) => item.slug),
+    ['aem-sites', 'aem-assets', 'workfront'],
+  );
+});

@@ -26,10 +26,10 @@
 .nash-session .nash-session-mark {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 18px;
-  color: var(--red, #eb1000);
+  width: 36px;
+  height: 36px;
+  margin-bottom: 16px;
+  color: var(--red, #dc3b2b);
 }
 
 .nash-session .nash-session-mark svg {
@@ -38,19 +38,20 @@
 }
 
 .nash-session .nash-session-greeting {
-  margin: 0 0 6px;
-  font-family: var(--serif, 'DM Serif Display', georgia, serif);
-  font-size: 38px;
-  font-weight: 400;
-  line-height: 1.1;
-  color: var(--ink, #111318);
+  margin: 0 0 8px;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--ink, #141413);
 }
 
 .nash-session .nash-session-sub {
   margin: 0 0 28px;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 16px;
-  color: var(--ink-40, #9a9da6);
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 14.5px;
+  color: var(--ink-70, #4b4a45);
 }
 
 /* ── Launcher buttons ────────────────────────────────── */
@@ -58,7 +59,7 @@
 .nash-session .nash-session-launch {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   max-width: 460px;
 }
@@ -67,39 +68,56 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px 18px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background:
-    linear-gradient(var(--white, #fff), var(--white, #fff)) padding-box,
-    linear-gradient(120deg, rgb(255 111 176 / 28%), rgb(167 139 250 / 28%) 50%, rgb(91 157 255 / 28%)) border-box;
-  box-shadow: 0 1px 3px rgb(17 19 24 / 4%), 0 0 12px -5px rgb(167 139 250 / 22%);
+  padding: 14px 16px;
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 8px;
+  background: var(--white, #faf9f5);
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+html[data-theme='dark'] .nash-session .nash-session-launch-btn {
+  background: var(--surface, #1c1b19);
+}
+
+.nash-session .nash-session-launch-btn::after {
+  content: '→';
+  margin-left: auto;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 13px;
+  color: var(--ink-40, #6b6963);
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
 .nash-session .nash-session-launch-btn:hover {
-  background:
-    linear-gradient(var(--surface, #f8f8fa), var(--surface, #f8f8fa)) padding-box,
-    linear-gradient(120deg, rgb(255 111 176 / 50%), rgb(167 139 250 / 50%) 50%, rgb(91 157 255 / 50%)) border-box;
-  box-shadow: 0 4px 16px rgb(17 19 24 / 6%), 0 0 18px -3px rgb(167 139 250 / 34%);
+  border-color: color-mix(in srgb, var(--red, #dc3b2b) 48%, var(--border, rgb(20 20 19 / 11%)));
+  background: var(--ink-04, #f4f2ea);
+}
+
+html[data-theme='dark'] .nash-session .nash-session-launch-btn:hover {
+  background: var(--ink-08, #242320);
+}
+
+.nash-session .nash-session-launch-btn:hover::after {
+  color: var(--red, #dc3b2b);
+  transform: translateX(3px);
 }
 
 .nash-session .nash-session-launch-icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: var(--red-lt, #fff0ef);
-  color: var(--red, #eb1000);
+  border-radius: 6px;
+  background: var(--red-lt, rgb(220 59 43 / 10%));
+  color: var(--red, #dc3b2b);
 }
 
 .nash-session .nash-session-launch-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 .nash-session .nash-session-launch-text {
@@ -109,33 +127,38 @@
 }
 
 .nash-session .nash-session-launch-title {
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
   font-size: 14.5px;
-  font-weight: 500;
-  color: var(--ink, #111318);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink, #141413);
 }
 
 .nash-session .nash-session-launch-desc {
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
   font-size: 12.5px;
-  color: var(--ink-40, #9a9da6);
+  color: var(--ink-40, #6b6963);
 }
 
 /* ── Connection status ───────────────────────────────── */
 
 .nash-session .nash-session-conn {
-  margin-top: 20px;
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 12.5px;
+  margin-top: 22px;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .nash-session .nash-session-conn-btn {
   border: none;
   background: none;
-  color: var(--red, #eb1000);
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 12.5px;
+  color: var(--red, #dc3b2b);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -145,14 +168,14 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--ink-40, #9a9da6);
+  color: var(--ink-40, #6b6963);
 }
 
 .nash-session .nash-session-conn-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--green-dot, #22c55e);
+  background: var(--green-dot, #2d7a47);
 }
 
 /* ── Modal ───────────────────────────────────────────── */
@@ -2288,12 +2311,18 @@ html[data-theme='dark'] .nash-session .nash-session-solution-group {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--red, #eb1000);
   color: #fff;
   font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
   font-size: 12px;
   font-weight: 600;
+}
+
+.nash-session .nash-session-avatar svg {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 .nash-session .nash-session-bubble {
@@ -6438,16 +6467,23 @@ html:not([data-theme="dark"]) .nash-session .nash-session-offer-tag.add-on {
    message, button and periodic-table styles. */
 
 .nash-session.nash-intake-active {
-  --intake-accent: #6951b0;
-  --intake-accent-ink: color-mix(in srgb, #6951b0 80%, var(--ink, #111318));
-  --intake-tint: color-mix(in srgb, var(--white, #fff) 93%, #6951b0 7%);
-  --intake-col: 780px;
+  --intake-accent: var(--red, #dc3b2b);
+  --intake-accent-ink: var(--red, #dc3b2b);
+  --intake-tint: var(--red-lt, rgb(220 59 43 / 10%));
+  --intake-surface: var(--white, #faf9f5);
+  --intake-col: 1080px;
 }
 
 html[data-theme='dark'] .nash-session.nash-intake-active {
-  --intake-accent: #9d87ec;
-  --intake-accent-ink: #b9a8f5;
-  --intake-tint: color-mix(in srgb, var(--white, #fff) 87%, #9d87ec 13%);
+  --intake-accent: var(--red, #eb4d3d);
+  --intake-accent-ink: var(--red, #eb4d3d);
+  --intake-tint: var(--red-lt, rgb(235 77 61 / 14%));
+  --intake-surface: var(--surface, #1c1b19);
+}
+
+.nash-session.nash-intake-active .nash-session-pix i {
+  background: var(--red, #dc3b2b);
+  border-radius: 1px;
 }
 
 .nash-session.nash-intake-active .nash-session-tabs,
@@ -6459,7 +6495,38 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   box-sizing: border-box;
   width: 100%;
   max-width: var(--intake-col);
-  margin: 0 auto 18px;
+  margin: 0 auto 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border, rgb(20 20 19 / 11%));
+}
+
+.nash-session.nash-intake-active .nash-session-assess-title {
+  margin: 0;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink, #141413);
+}
+
+.nash-session.nash-intake-active .nash-session-assess-solutions {
+  margin: 6px 0 0;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--red, #dc3b2b);
+}
+
+.nash-session.nash-intake-active .nash-session-assess-meta {
+  margin: 6px 0 0;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-40, #6b6963);
 }
 
 .nash-session.nash-intake-active .nash-session-panel[data-panel='assessment'] {
@@ -6508,25 +6575,28 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 }
 
 .nash-session .nash-intake__hero > .nash-session-pix {
-  margin-bottom: 22px;
-  transform: scale(1.45);
+  margin-bottom: 20px;
+  transform: scale(1.3);
 }
 
 .nash-session .nash-intake__hero > .nash-session-pix i {
-  opacity: 0.75;
+  opacity: 0.9;
 }
 
 .nash-session .nash-intake__hero h2 {
   margin: 0;
-  color: var(--ink, #111318);
-  font: 400 30px/1.2 var(--serif, 'DM Serif Display', georgia, serif);
-  letter-spacing: -0.2px;
+  color: var(--ink, #141413);
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
 }
 
 .nash-session .nash-intake__hero > p {
-  max-width: 540px;
+  max-width: 520px;
   margin: 10px 0 0;
-  color: var(--ink-70, #4a4d55);
+  color: var(--ink-70, #4b4a45);
   font-size: 14.5px;
   line-height: 1.55;
 }
@@ -6539,8 +6609,10 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 
 .nash-session .nash-intake__hero > p.nash-intake__hero-hint {
   margin-top: 12px;
-  color: var(--ink-40, #9a9da6);
-  font-size: 12.5px;
+  color: var(--ink-40, #6b6963);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .nash-session .nash-intake__hero .nash-intake__hint {
@@ -6548,20 +6620,29 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 }
 
 .nash-session .nash-intake__hero .nash-intake__composer {
-  padding: 16px 12px 10px 16px;
-  border-radius: 20px;
+  padding: 16px 14px 10px 16px;
+  border-radius: 10px;
 }
 
 .nash-session .nash-intake__hero .nash-intake__input {
-  min-height: 60px;
+  min-height: 64px;
 }
 
 /* ── Messages ───────────────────────────────────────────────────────── */
 
+.nash-session .nash-intake__log .nash-session-msg.assistant {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nash-session .nash-intake__log .nash-session-msg.assistant-cont {
+  padding-left: 0;
+}
+
 .nash-session .nash-intake__log .nash-session-msg.assistant .nash-session-bubble {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 2px 0 0 4px;
+  padding: 0;
 }
 
 .nash-session .nash-intake__log .nash-session-msg.user .nash-session-bubble {
@@ -6580,10 +6661,13 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 
 .nash-session .nash-intake__qtag {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   color: var(--intake-accent-ink);
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   line-height: 1.5;
 }
 
@@ -6651,10 +6735,10 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   box-sizing: border-box;
   max-width: min(300px, 100%);
   padding: 5px 10px;
-  border: 1px solid var(--border, #e5e6ea);
-  border-radius: 9px;
-  background: var(--white, #fff);
-  color: var(--ink-70, #4a4d55);
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 6px;
+  background: var(--intake-surface);
+  color: var(--ink-70, #4b4a45);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -6864,11 +6948,11 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 }
 
 .nash-session .nash-intake__reply {
-  padding: 6px 13px;
-  border: 1px solid color-mix(in srgb, var(--intake-accent) 35%, var(--border, #e5e6ea));
-  border-radius: 999px;
-  background: var(--white, #fff);
-  color: var(--ink, #111318);
+  padding: 6px 12px;
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 6px;
+  background: var(--intake-surface);
+  color: var(--ink, #141413);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -6927,10 +7011,10 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   box-sizing: border-box;
   margin-top: 4px;
   padding: 6px 6px 6px 13px;
-  border: 1px solid color-mix(in srgb, var(--intake-accent) 50%, var(--border, #e5e6ea));
-  border-radius: 14px;
-  background: var(--white, #fff);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--intake-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--intake-accent) 55%, var(--border, rgb(20 20 19 / 11%)));
+  border-radius: 8px;
+  background: var(--intake-surface);
+  box-shadow: 0 0 0 3px var(--intake-tint);
   scroll-margin-bottom: 24px;
 }
 
@@ -7003,10 +7087,9 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   box-sizing: border-box;
   margin-top: 12px;
   padding: 16px 18px;
-  border: 1px solid var(--border, #e5e6ea);
-  border-radius: 14px;
-  background: var(--white, #fff);
-  box-shadow: 0 1px 4px rgb(17 19 24 / 4%);
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 8px;
+  background: var(--intake-surface);
   font-size: 13.5px;
   line-height: 1.5;
 }
@@ -7089,6 +7172,7 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 
 .nash-session .nash-intake__brief .nash-intake__files {
   margin: 12px 0 6px;
+  padding: 0;
 }
 
 .nash-session .nash-intake__facts {
@@ -7231,8 +7315,8 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   bottom: 0;
   margin: 16px -18px -16px;
   padding: 12px 18px;
-  border-radius: 0 0 14px 14px;
-  background: var(--white, #fff);
+  border-radius: 0 0 8px 8px;
+  background: var(--intake-surface);
 }
 
 .nash-session .nash-intake__scope.is-locked .nash-intake__card-foot {
@@ -7373,11 +7457,11 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   flex: 0 0 auto;
   margin-left: auto;
   padding: 5px 12px;
-  border: 1px solid color-mix(in srgb, var(--intake-accent) 35%, var(--border, #e5e6ea));
-  border-radius: 999px;
-  background: var(--white, #fff);
-  color: var(--ink, #111318);
-  font: 600 12px/1.4 var(--sans, 'DM Sans', system-ui, sans-serif);
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 6px;
+  background: var(--intake-surface);
+  color: var(--ink, #141413);
+  font: 600 12px/1.4 var(--sans, adobe-clean, system-ui, sans-serif);
   cursor: pointer;
 }
 
@@ -7387,30 +7471,29 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 }
 
 .nash-session .nash-intake__status-btn.is-primary {
-  border-color: var(--spectrum-accent, #1473e6);
-  background: var(--spectrum-accent, #1473e6);
+  border-color: var(--red, #dc3b2b);
+  background: var(--red, #dc3b2b);
   color: #fff;
 }
 
 .nash-session .nash-intake__status-btn.is-primary:hover {
-  border-color: var(--spectrum-accent-hover, #0d66d0);
-  background: var(--spectrum-accent-hover, #0d66d0);
+  border-color: var(--link-hover-color, #b82c1e);
+  background: var(--link-hover-color, #b82c1e);
 }
 
 .nash-session .nash-intake__composer {
   display: grid;
-  gap: 4px;
-  padding: 12px 10px 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--intake-accent) 22%, var(--border, #e5e6ea));
-  border-radius: 18px;
-  background: var(--white, #fff);
-  box-shadow: 0 4px 18px rgb(17 19 24 / 6%);
+  gap: 6px;
+  padding: 12px 12px 9px 14px;
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 10px;
+  background: var(--intake-surface);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .nash-session .nash-intake__composer:focus-within {
-  border-color: color-mix(in srgb, var(--intake-accent) 55%, var(--border, #e5e6ea));
-  box-shadow: 0 6px 24px rgb(105 81 176 / 12%);
+  border-color: color-mix(in srgb, var(--intake-accent) 60%, var(--border, rgb(20 20 19 / 11%)));
+  box-shadow: 0 0 0 3px var(--intake-tint);
 }
 
 .nash-session .nash-intake__input {
@@ -7425,37 +7508,40 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   outline: 0;
   resize: none;
   background: transparent;
-  color: var(--ink, #111318);
-  font: 400 15px/1.55 var(--sans, 'DM Sans', system-ui, sans-serif);
+  color: var(--ink, #141413);
+  font: 400 15px/1.55 var(--sans, adobe-clean, system-ui, sans-serif);
 }
 
 .nash-session .nash-intake__input::placeholder {
-  color: var(--ink-40, #9a9da6);
+  color: var(--ink-40, #6b6963);
 }
 
 .nash-session .nash-intake__tools {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
 }
 
 .nash-session .nash-intake__attach {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: 10px;
+  border: 1px solid var(--border, rgb(20 20 19 / 11%));
+  border-radius: 6px;
   background: transparent;
-  color: var(--ink-70, #4a4d55);
+  color: var(--ink-70, #4b4a45);
   cursor: pointer;
 }
 
 .nash-session .nash-intake__attach:hover {
-  background: var(--ink-08, #f4f4f6);
-  color: var(--ink, #111318);
+  border-color: var(--ink-40, #6b6963);
+  background: var(--ink-08, #ece9de);
+  color: var(--ink, #141413);
 }
 
 .nash-session .nash-intake__attach:focus-visible {
@@ -7464,29 +7550,34 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
 }
 
 .nash-session .nash-intake__attach svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .nash-session .nash-intake__model {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-70, #4a4d55);
+  color: var(--ink-40, #6b6963);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
   font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .nash-session .nash-intake__send {
-  width: 34px;
-  height: 34px;
-  border-radius: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
 }
 
 .nash-session .nash-intake__hint {
-  margin: 6px 0 0;
-  color: var(--ink-40, #9a9da6);
-  font-size: 11px;
+  margin: 8px 0 0;
+  color: var(--ink-40, #6b6963);
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
   text-align: center;
 }
 
@@ -7497,7 +7588,7 @@ html[data-theme='dark'] .nash-session.nash-intake-active {
   display: grid;
   place-items: center;
   border: 2px dashed var(--intake-accent);
-  border-radius: 18px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--white, #fff) 88%, transparent);
   backdrop-filter: blur(2px);
 }
