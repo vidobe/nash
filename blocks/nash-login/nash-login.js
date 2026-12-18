@@ -103,6 +103,8 @@ const ALIEN_PALETTE = {
   C: '#67e8f9',
   O: '#fb923c',
   Y: '#fde047',
+  T: '#10b981',
+  M: '#ef4444',
 };
 
 const HIDDEN_ALIENS = [
@@ -190,6 +192,74 @@ function drawAlien(ctx, sprite, cx, cy, px, alpha, glowRgb) {
     }
   });
   ctx.restore();
+}
+
+/* Bottom-right space chomper monster (closed vs wide-open mouth frames). */
+const CHOMPER_CLOSED = [
+  '....KKKKKKK....',
+  '..KKTTTTTTTKK..',
+  '.KTTLLTTTTTTTK.',
+  '.KTTKYKTTKYKTK.',
+  'KTTTKWKTKWKTTTK',
+  'KTTTTTTTTTTTTTK',
+  'KTTKKKKKKKKKTTK',
+  'KTTKWKWKWKWKTTK',
+  '.KTTKKKKKKKTTK.',
+  '.KTTTTTTTTTTTK.',
+  '..KKTTKKKTTKK..',
+  '....KK...KK....',
+];
+
+const CHOMPER_OPEN = [
+  '....KKKKKKK....',
+  '..KKTTTTTTTKK..',
+  '.KTTKYKTTKYKTK.',
+  'KTTTKWKTKWKTTTK',
+  'KTTKKKKKKKKKTTK',
+  'KTKWKWKWKWKWKTK',
+  'KTKKKKKKKKKKKTK',
+  'KTKKKMMMMMKKKTK',
+  'KTKKMMMMMMMKKTK',
+  '.KTKWKWKWKWKTK.',
+  '..KKTTTTTTTKK..',
+  '....KK...KK....',
+];
+
+function drawBlackHole(ctx, x, y, scale, t, px) {
+  if (scale <= 0.02) return;
+  const maxR = 46 * scale;
+  const glow = ctx.createRadialGradient(x, y, maxR * 0.15, x, y, maxR * 1.45);
+  glow.addColorStop(0, 'rgba(9, 8, 12, 0.96)');
+  glow.addColorStop(0.45, 'rgba(168, 85, 247, 0.55)');
+  glow.addColorStop(0.75, 'rgba(56, 189, 248, 0.25)');
+  glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - maxR * 1.5, y - maxR * 1.5, maxR * 3, maxR * 3);
+
+  // Swirling pixel-art accretion ring dots
+  const ringColors = ['#e879f9', '#a855f7', '#38bdf8', '#fde047'];
+  const count = 24;
+  for (let i = 0; i < count; i += 1) {
+    const baseAngle = (i / count) * Math.PI * 2;
+    const spin = t * 0.0055 * (i % 2 === 0 ? 1 : 1.4);
+    const angle = baseAngle + spin;
+    const ringR = maxR * (0.48 + (i % 3) * 0.18);
+    const dx = Math.round((x + Math.cos(angle) * ringR) / px) * px;
+    const dy = Math.round((y + Math.sin(angle) * ringR * 0.72) / px) * px;
+    ctx.fillStyle = ringColors[i % ringColors.length];
+    ctx.fillRect(dx, dy, px, px);
+  }
+
+  // Pixelated dark event horizon center
+  const coreR = Math.max(px, Math.round((maxR * 0.36) / px) * px);
+  ctx.fillStyle = '#09080c';
+  for (let gy = -coreR; gy <= coreR; gy += px) {
+    for (let gx = -coreR; gx <= coreR; gx += px) {
+      if (Math.hypot(gx, gy * 1.25) <= coreR) {
+        ctx.fillRect(Math.round(x + gx), Math.round(y + gy), px, px);
+      }
+    }
+  }
 }
 
 function createRng(seed) {
@@ -444,6 +514,63 @@ function mountSpaceScene(block) {
     targetY: 0,
     hasPointer: false,
     initialized: false,
+    state: 'flying',
+    stateStart: 0,
+    safeUntil: 0,
+    scale: 1,
+    swallowStartX: 0,
+    swallowStartY: 0,
+  };
+  const portal = {
+    x: 0,
+    y: 0,
+    scale: 0,
+  };
+  const chomper = {
+    x: 0,
+    y: 0,
+    cornerIdx: 0,
+    initialized: false,
+    opacity: 0.24,
+  };
+
+  const getCorners = () => {
+    const padX = Math.max(56, w * 0.08);
+    const padY = Math.max(56, h * 0.11);
+    return [
+      { x: w - padX, y: h - padY },
+      { x: padX, y: h - padY },
+      { x: padX, y: padY },
+      { x: w - padX, y: padY },
+    ];
+  };
+
+  const pickPortalSpot = () => {
+    const card = block.querySelector('.nash-login-card');
+    const cRect = canvas.getBoundingClientRect();
+    let avoid = null;
+    if (card) {
+      const r = card.getBoundingClientRect();
+      avoid = {
+        left: r.left - cRect.left - 64,
+        right: r.right - cRect.left + 64,
+        top: r.top - cRect.top - 64,
+        bottom: r.bottom - cRect.top + 64,
+      };
+    }
+    const padX = Math.max(70, w * 0.1);
+    const padY = Math.max(70, h * 0.12);
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const px0 = padX + Math.random() * Math.max(10, w - padX * 2);
+      const py0 = padY + Math.random() * Math.max(10, h - padY * 2);
+      const inCard = avoid
+        && px0 >= avoid.left && px0 <= avoid.right
+        && py0 >= avoid.top && py0 <= avoid.bottom;
+      const nearChomper = Math.hypot(px0 - chomper.x, py0 - chomper.y) < 200;
+      if (!inCard && !nearChomper) return { x: px0, y: py0 };
+    }
+    // Safe fallback on the open left half
+    return { x: w * 0.22, y: h * 0.28 };
   };
 
   const homePos = () => ({
@@ -461,6 +588,13 @@ function mountSpaceScene(block) {
     ctx.imageSmoothingEnabled = false;
     dots = buildStarfield(w, h);
     const home = homePos();
+    if (!chomper.initialized) {
+      const [startCorner] = getCorners();
+      chomper.x = startCorner.x;
+      chomper.y = startCorner.y;
+      chomper.cornerIdx = 1;
+      chomper.initialized = true;
+    }
     if (!ship.initialized) {
       ship.x = home.x;
       ship.y = home.y;
@@ -529,53 +663,169 @@ function mountSpaceScene(block) {
       }
     });
 
-    // Zero-G spaceship thrust toward the pointer: builds real speed, gets
-    // right up close to the cursor, and glides onward with space momentum.
-    if (!reducedMotion) {
-      const dx = ship.targetX - ship.x;
-      const dy = ship.targetY - ship.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 24) {
-        const thrust = Math.min(0.055, dist * 0.00022);
-        ship.vx += (dx / dist) * thrust;
-        ship.vy += (dy / dist) * thrust;
+    // Chomper monster slowly patrols the 4 corners, opens wide as the UFO
+    // nears, swallows it whole, then spits it back via a safe-spot black hole.
+    if (!reducedMotion && ship.state !== 'swallowing' && ship.state !== 'eaten') {
+      const corners = getCorners();
+      const goal = corners[chomper.cornerIdx % corners.length];
+      const cdx = goal.x - chomper.x;
+      const cdy = goal.y - chomper.y;
+      const cdist = Math.hypot(cdx, cdy);
+      if (cdist < 6) {
+        chomper.cornerIdx = (chomper.cornerIdx + 1) % corners.length;
+      } else {
+        const patrolSpeed = 0.42;
+        chomper.x += (cdx / cdist) * patrolSpeed;
+        chomper.y += (cdy / cdist) * patrolSpeed;
       }
-      ship.vx *= 0.968;
-      ship.vy *= 0.968;
-      const speed = Math.hypot(ship.vx, ship.vy);
-      if (speed > 4.5) {
-        ship.vx = (ship.vx / speed) * 4.5;
-        ship.vy = (ship.vy / speed) * 4.5;
-      }
-      ship.x += ship.vx;
-      ship.y += ship.vy;
     }
 
-    const bob = reducedMotion ? 0 : Math.sin(t * 0.0024) * 3;
-    const cx = Math.round(ship.x);
-    const cy = Math.round(ship.y + bob);
-    const tilt = reducedMotion ? 0 : Math.max(-0.26, Math.min(0.26, ship.vx * 0.045));
+    const chomperX = chomper.x;
+    const chomperY = chomper.y;
+    const chomperPx = Math.round(px * 1.45);
+    const dShipMonster = Math.hypot(ship.x - chomperX, ship.y - chomperY);
+    const dPtrMonster = ship.hasPointer
+      ? Math.hypot(ship.targetX - chomperX, ship.targetY - chomperY)
+      : Infinity;
+    const nearMonster = Math.min(dShipMonster, dPtrMonster);
+    const activeChomp = ship.state === 'swallowing' || ship.state === 'eaten';
+    const targetChomperAlpha = activeChomp
+      ? 1
+      : Math.max(0.24, Math.min(1, (260 - nearMonster) / 140));
+    chomper.opacity += (targetChomperAlpha - chomper.opacity) * 0.1;
 
-    // Soft cyan UFO hover beam glow underneath
-    const glow = ctx.createRadialGradient(
-      cx,
-      cy + shipH * 0.35,
-      3,
-      cx,
-      cy + shipH * 0.35,
-      shipW * 0.72,
+    // Update ship + black-hole state machine
+    let shipVisible = true;
+    ship.scale = 1;
+    portal.scale = 0;
+
+    if (!reducedMotion) {
+      if (ship.state === 'flying') {
+        const dx = ship.targetX - ship.x;
+        const dy = ship.targetY - ship.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 24) {
+          const thrust = Math.min(0.055, dist * 0.00022);
+          ship.vx += (dx / dist) * thrust;
+          ship.vy += (dy / dist) * thrust;
+        }
+        ship.vx *= 0.968;
+        ship.vy *= 0.968;
+        const speed = Math.hypot(ship.vx, ship.vy);
+        if (speed > 4.5) {
+          ship.vx = (ship.vx / speed) * 4.5;
+          ship.vy = (ship.vy / speed) * 4.5;
+        }
+        ship.x += ship.vx;
+        ship.y += ship.vy;
+
+        if (dShipMonster < 62 && t > ship.safeUntil) {
+          ship.state = 'swallowing';
+          ship.stateStart = t;
+          ship.swallowStartX = ship.x;
+          ship.swallowStartY = ship.y;
+          ship.vx = 0;
+          ship.vy = 0;
+        }
+      } else if (ship.state === 'swallowing') {
+        const p = Math.min(1, (t - ship.stateStart) / 420);
+        ship.x = ship.swallowStartX + (chomperX - ship.swallowStartX) * p;
+        ship.y = ship.swallowStartY + (chomperY - ship.swallowStartY) * p;
+        ship.scale = Math.max(0.05, 1 - p * 0.95);
+        if (p >= 1) {
+          ship.state = 'eaten';
+          ship.stateStart = t;
+          const spot = pickPortalSpot();
+          portal.x = spot.x;
+          portal.y = spot.y;
+        }
+      } else if (ship.state === 'eaten') {
+        shipVisible = false;
+        const elapsed = t - ship.stateStart;
+        // Open swirling black hole ~600ms before the UFO emerges (~2.5s total)
+        if (elapsed > 1850) {
+          portal.scale = Math.min(1, (elapsed - 1850) / 550);
+        }
+        if (elapsed >= 2500) {
+          ship.state = 'emerging';
+          ship.stateStart = t;
+          ship.x = portal.x;
+          ship.y = portal.y;
+          const angle = Math.atan2(h * 0.5 - portal.y, w * 0.5 - portal.x);
+          ship.vx = Math.cos(angle) * 2.6;
+          ship.vy = Math.sin(angle) * 2.6;
+          ship.safeUntil = t + 2000;
+        }
+      } else if (ship.state === 'emerging') {
+        const p = Math.min(1, (t - ship.stateStart) / 650);
+        ship.scale = 0.1 + p * 0.9;
+        portal.scale = Math.max(0, 1 - p);
+        ship.x += ship.vx;
+        ship.y += ship.vy;
+        ship.vx *= 0.97;
+        ship.vy *= 0.97;
+        if (p >= 1) {
+          ship.state = 'flying';
+          ship.scale = 1;
+        }
+      }
+    }
+
+    // Draw swirling black hole behind the emerging UFO
+    if (portal.scale > 0.02) {
+      drawBlackHole(ctx, portal.x, portal.y, portal.scale, t, px);
+    }
+
+    // Draw bottom-right chomper monster (opens mouth when UFO approaches or swallows)
+    let monsterOpen = dShipMonster < 145 && ship.state === 'flying';
+    let monsterBob = reducedMotion ? 0 : Math.sin(t * 0.0026) * 2.5;
+    if (ship.state === 'swallowing') {
+      monsterOpen = true;
+      monsterBob = -3;
+    } else if (ship.state === 'eaten') {
+      // Happy chewing bounce while digesting
+      const chew = Math.floor((t - ship.stateStart) / 220) % 2 === 0;
+      monsterOpen = chew && (t - ship.stateStart) < 1500;
+      monsterBob = chew ? -4 : 2;
+    }
+    drawAlien(
+      ctx,
+      monsterOpen ? CHOMPER_OPEN : CHOMPER_CLOSED,
+      chomperX,
+      chomperY + monsterBob,
+      chomperPx,
+      chomper.opacity,
+      '16, 185, 129',
     );
-    glow.addColorStop(0, 'rgba(102, 214, 255, 0.24)');
-    glow.addColorStop(1, 'rgba(102, 214, 255, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(cx - shipW, cy - shipH * 0.6, shipW * 2, shipH * 2);
 
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(tilt);
-    const activeLight = reducedMotion ? 2 : Math.floor(t / 180) % 5;
-    drawUfo(ctx, Math.round(-shipW / 2), Math.round(-shipH / 2), px, activeLight, adobeBadge);
-    ctx.restore();
+    if (shipVisible) {
+      const bob = reducedMotion || ship.state !== 'flying' ? 0 : Math.sin(t * 0.0024) * 3;
+      const cx = Math.round(ship.x);
+      const cy = Math.round(ship.y + bob);
+      const tilt = reducedMotion ? 0 : Math.max(-0.26, Math.min(0.26, ship.vx * 0.045));
+
+      // Soft cyan UFO hover beam glow underneath
+      const glow = ctx.createRadialGradient(
+        cx,
+        cy + shipH * 0.35,
+        3,
+        cx,
+        cy + shipH * 0.35,
+        shipW * 0.72 * ship.scale,
+      );
+      glow.addColorStop(0, 'rgba(102, 214, 255, 0.24)');
+      glow.addColorStop(1, 'rgba(102, 214, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - shipW, cy - shipH * 0.6, shipW * 2, shipH * 2);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(ship.scale, ship.scale);
+      ctx.rotate(tilt);
+      const activeLight = reducedMotion ? 2 : Math.floor(t / 180) % 5;
+      drawUfo(ctx, Math.round(-shipW / 2), Math.round(-shipH / 2), px, activeLight, adobeBadge);
+      ctx.restore();
+    }
 
     if (!reducedMotion) rafId = window.requestAnimationFrame(render);
   };
