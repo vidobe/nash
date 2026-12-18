@@ -224,12 +224,14 @@ export function mountIntake(block, {
     scroller.scrollTo({ top: tall ? top - 12 : scroller.scrollHeight, behavior: 'smooth' });
   }
 
-  function post(role, html) {
+  function post(role, html, { avatar = true } = {}) {
     const msg = document.createElement('div');
     const previous = log.lastElementChild;
-    const continues = role === 'assistant' && previous?.classList.contains('assistant');
-    msg.className = `nash-session-msg ${role}${continues ? ' assistant-cont' : ''}`;
-    msg.innerHTML = role === 'assistant' && !continues
+    const continues = role === 'assistant'
+      && previous?.classList.contains('assistant')
+      && !previous.classList.contains('is-work');
+    msg.className = `nash-session-msg ${role}${continues ? ' assistant-cont' : ''}${avatar ? '' : ' is-work'}`;
+    msg.innerHTML = role === 'assistant' && avatar && !continues
       ? `<div class="nash-session-avatar" aria-hidden="true">${PIXEL_N}</div><div class="nash-session-bubble">${html}</div>`
       : `<div class="nash-session-bubble">${html}</div>`;
     log.append(msg);
@@ -857,7 +859,7 @@ export function mountIntake(block, {
         <p class="nash-intake__work-title">${PIX}<span>${esc(title)}</span></p>
         <ol class="nash-intake__steps">${steps.map((step) => `<li data-step="${step.key}"><i aria-hidden="true"></i><span>${esc(step.label)}</span><small></small></li>`).join('')}</ol>
         <p class="nash-intake__work-note" aria-live="polite"></p>
-      </div>`);
+      </div>`, { avatar: false });
     const rows = new Map(steps.map((step) => [step.key, { ...step, result: '', failed: false }]));
     const item = (key) => msg.querySelector(`.nash-intake__steps li[data-step="${key}"]`);
     let timer = 0;
