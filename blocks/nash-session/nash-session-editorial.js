@@ -9,26 +9,26 @@
 import { assessmentScore } from '../../scripts/nash-scoring.js';
 import { ratingsWithoutEvidence, verdictForScore } from '../../scripts/nash-rubric.js';
 import { isCustomerShareableUrl } from '../../scripts/nash-assessment-contract.js';
-import { solutionSelection } from '../../scripts/nash-assessment-view.js';
+import { referenceKind, solutionSelection } from '../../scripts/nash-assessment-view.js';
 
 export const EDITORIAL_TABS = [
   {
     id: 'summary', key: '1', label: 'Summary', readMin: 4,
   },
   {
-    id: 'scorecard', key: '2', label: 'Scorecard', readMin: 6,
+    id: 'architecture', key: '2', label: 'Architecture', readMin: 5,
   },
   {
-    id: 'architecture', key: '3', label: 'Architecture', readMin: 5,
+    id: 'use-cases', key: '3', label: 'Use cases', readMin: 4,
   },
   {
-    id: 'use-cases', key: '4', label: 'Use cases', readMin: 4,
+    id: 'competition', key: '4', label: 'Competition', readMin: 3,
   },
   {
-    id: 'playbook', key: '5', label: 'Playbook', readMin: 5,
+    id: 'requirements', key: '5', label: 'Requirements', readMin: 12,
   },
   {
-    id: 'requirements', key: '6', label: 'Requirements', readMin: 12,
+    id: 'scorecard', key: '6', label: 'Scorecard', readMin: 6,
   },
   {
     id: 'sources', key: '7', label: 'Sources', readMin: 8,
@@ -131,20 +131,12 @@ function availableTabs(assessment) {
 
 /** Bracketed mono tabs for the unified sticky report bar. */
 export function editorialHeadTabsHtml(assessment, activeTab = 'summary') {
-  const view = assessment?.assessmentView || {};
-  const counts = {
-    scorecard: (assessment?.dimensions || view.dimensions || []).length,
-    'use-cases': (view.useCases || []).length,
-    requirements: (view.requirements || []).length,
-    sources: (assessment?.evidence || view.evidence || []).length,
-  };
   const tabs = availableTabs(assessment);
   return `<nav class="nash-ed-nav__tabs" role="tablist" aria-label="Report views">
     ${tabs.map((tab) => {
-    const count = counts[tab.id] ? `<small>${counts[tab.id]}</small>` : '';
     const selected = activeTab === tab.id;
     return `<button type="button" role="tab" class="nash-ed-nav__tab" data-ed-tab="${tab.id}" aria-selected="${selected}">
-      <span class="nash-ed-nav__key">[${tab.key}]</span><span>${escapeHtml(tab.label)}</span>${count}
+      <span class="nash-ed-nav__key">[${tab.key}]</span><span>${escapeHtml(tab.label)}</span>
     </button>`;
   }).join('')}
   </nav>`;
@@ -236,6 +228,12 @@ function renderSummaryTab(assessment, view) {
   const challenges = splitSemi(context.challenges);
   const objectives = splitSemi(context.objectives);
   const mappings = Array.isArray(view.valueMappings) ? view.valueMappings : [];
+  const publicRefs = (view.publicReferences || []).filter(
+    (item) => isCustomerShareableUrl(item.url),
+  );
+  const customerStories = publicRefs.filter(
+    (item) => referenceKind(item) === 'customer-story',
+  );
 
   const rationaleSource = exec.summary || arch.summary || '';
   const rationaleParagraphs = String(rationaleSource)
@@ -310,6 +308,22 @@ function renderSummaryTab(assessment, view) {
         </div>
       </div>` : ''}
 
+      <div class="nash-ed-summary-group" id="ed-references">
+        <div class="nash-ed-subhead">Customer references</div>
+        ${customerStories.length ? `<div class="nash-ed-stack-list">
+          ${customerStories.map((r) => `<div class="nash-ed-stack-row">
+            <div class="nash-ed-stack-row__left">
+              <strong><a class="nash-ed-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.title || 'Customer story')} &nearr;</a></strong>
+              <span>Customer story</span>
+            </div>
+            <div class="nash-ed-stack-row__right">
+              <p>${escapeHtml(r.relevance || '')}</p>
+              ${r.supports ? `<p class="nash-ed-lead-note nash-ed-mt-xs">Supports: ${escapeHtml(r.supports)}</p>` : ''}
+            </div>
+          </div>`).join('')}
+        </div>` : `<p class="nash-ed-lead-note">No verified Adobe customer stories were captured in this assessment run. Re-run qualification to pull relevant industry stories${publicRefs.length ? `, or view ${publicRefs.length} public reference${publicRefs.length === 1 ? '' : 's'} in Sources` : ''}.</p>`}
+      </div>
+
       ${exec.nextAction ? `<div class="nash-ed-callout">
         <span class="nash-ed-callout__label">Next best action · ${escapeHtml(verdict)}</span>
         <p>${escapeHtml(exec.nextAction)}</p>
@@ -333,6 +347,7 @@ function renderSummaryTab(assessment, view) {
     ...(recommended.length ? [{ id: 'ed-stack', label: 'Why this stack', val: String(recommended.length) }] : []),
     ...(hasContext ? [{ id: 'ed-challenges', label: 'Objectives & challenges' }] : []),
     ...(mappings.length ? [{ id: 'ed-value', label: 'Adobe value', val: String(mappings.length) }] : []),
+    { id: 'ed-references', label: 'Customer references', ...(customerStories.length ? { val: String(customerStories.length) } : {}) },
     ...(conditions.length ? [{ id: 'ed-conditions', label: 'Conditions to clear', val: String(conditions.length) }] : []),
   ];
 
@@ -343,9 +358,23 @@ function renderScorecardTab(assessment, view, unevidenced) {
   const dims = assessment.dimensions || view.dimensions || [];
   const details = view.dimensionDetails || [];
   const confList = assessment.confidence || view.confidence || [];
-  const context = assessment.context || view.context || {};
-  const objectives = splitSemi(context.objectives);
-  const challenges = splitSemi(context.challenges);
+
+  const seen = new Set();
+  const discovery = [];
+  const pushQuestion = (text, dim) => {
+    const clean = String(text || '').trim();
+    if (!clean || /^none\b/i.test(clean)) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    discovery.push({ dim: dim || 'Discovery', text: clean });
+  };
+  details.forEach((d) => {
+    (d.unknowns || []).forEach((u) => pushQuestion(u, d.name || d.dimension));
+  });
+  confList.forEach((c) => {
+    if (c.scoreChanger) pushQuestion(c.scoreChanger, c.dimension);
+  });
 
   const rows = dims.map((dim, idx) => {
     const pct = dimPct(dim);
@@ -404,39 +433,31 @@ function renderScorecardTab(assessment, view, unevidenced) {
   }).join('');
 
   const html = `
-    <section class="nash-ed-section" id="ed-sc-context">
-      <span class="nash-ed-kicker">Scorecard · Customer Context</span>
-      <h2 class="nash-ed-h2">Objectives, challenges &amp; ${dims.length}-dimension rubric</h2>
-      <div class="nash-ed-two-col">
-        <div>
-          <h3>Customer objectives</h3>
-          ${objectives.length
-    ? `<ul class="nash-ed-bullet-list">${objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join('')}</ul>`
-    : '<p class="nash-ed-lead-note">Not established in the available evidence.</p>'}
-        </div>
-        <div>
-          <h3>Biggest challenges</h3>
-          ${challenges.length
-    ? `<ul class="nash-ed-bullet-list">${challenges.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`
-    : '<p class="nash-ed-lead-note">Not established in the available evidence.</p>'}
-        </div>
-      </div>
-    </section>
-
     <section class="nash-ed-section" id="ed-sc-dimensions">
-      <span class="nash-ed-kicker">Rubric Breakdown</span>
+      <span class="nash-ed-kicker">Scoring Rubric</span>
       <h2 class="nash-ed-h2">Dimension-by-dimension evidence</h2>
       <div>${rows}</div>
     </section>
+
+    ${discovery.length ? `<section class="nash-ed-section" id="ed-sc-discovery">
+      <span class="nash-ed-kicker">Score Movers</span>
+      <h2 class="nash-ed-h2">Discovery questions to validate next</h2>
+      <ol class="nash-ed-num-list">
+        ${discovery.slice(0, 10).map((q, i) => `<li>
+          <span class="nash-ed-num-list__idx">${String(i + 1).padStart(2, '0')}</span>
+          <span><strong class="nash-ed-ink">${escapeHtml(q.dim)}:</strong> ${escapeHtml(q.text)}</span>
+        </li>`).join('')}
+      </ol>
+    </section>` : ''}
   `;
 
   const tree = [
-    { id: 'ed-sc-context', label: 'Customer context' },
     ...dims.map((d, i) => ({
       id: `ed-dim-${i}`,
       label: d.dimension,
       val: d.max ? `${dimPct(d) ?? '—'}%` : `${d.rating ?? '—'}/5`,
     })),
+    ...(discovery.length ? [{ id: 'ed-sc-discovery', label: 'Discovery questions', val: String(Math.min(10, discovery.length)) }] : []),
   ];
 
   return { html, tree };
@@ -467,6 +488,14 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
   const external = bySel('external');
   const excluded = solutions.filter((s) => ['excluded', 'alternative'].includes(solutionSelection(s)));
   const legacy = Array.isArray(arch.legacyExceptions) ? arch.legacyExceptions : [];
+  const delivery = Array.isArray(view.deliveryPath) ? view.deliveryPath : [];
+  const aiDetail = (view.dimensionDetails || []).find(
+    (d) => /ai\s*&\s*agentic/i.test(d.name || d.dimension || ''),
+  );
+  const aiCriteria = Array.isArray(aiDetail?.criteria) ? aiDetail.criteria : [];
+  const hasAiArch = Boolean(
+    aiDetail && (aiDetail.takeaway || aiDetail.scoreRationale || aiCriteria.length),
+  );
 
   const html = `
     <section class="nash-ed-section" id="ed-arch-rec">
@@ -492,6 +521,24 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
       ${table(conditional)}
     </section>` : ''}
 
+    ${hasAiArch ? `<section class="nash-ed-section" id="ed-arch-ai">
+      <span class="nash-ed-kicker">AI, Agents &amp; Coworker</span>
+      <h2 class="nash-ed-h2">Native AI, Coworker &amp; MCP capabilities</h2>
+      ${aiDetail.takeaway ? `<p class="nash-ed-p"><strong>${escapeHtml(aiDetail.takeaway)}</strong></p>` : ''}
+      ${aiDetail.scoreRationale ? `<p class="nash-ed-p">${escapeHtml(aiDetail.scoreRationale)}</p>` : ''}
+      ${aiCriteria.length ? `<div class="nash-ed-table-wrap"><table class="nash-ed-table">
+        <thead><tr><th>Capability area</th><th>Status</th><th>Application &amp; governance</th></tr></thead>
+        <tbody>${aiCriteria.map((c) => {
+    const good = c.status === 'supported' || c.status === 'met';
+    return `<tr>
+          <td><strong>${escapeHtml(c.criterion || '')}</strong></td>
+          <td><span class="nash-ed-tag ${good ? 'nash-ed-tag--good' : 'nash-ed-tag--warn'}">${escapeHtml(c.status || '')}</span></td>
+          <td>${escapeHtml(c.rationale || c.explanation || '')} ${refButtons(c.evidenceRefs, 'evidence')}</td>
+        </tr>`;
+  }).join('')}</tbody>
+      </table></div>` : ''}
+    </section>` : ''}
+
     ${(view.architectureBoundary || external.length) ? `<section class="nash-ed-section" id="ed-arch-boundary">
       <span class="nash-ed-kicker">Responsibility Split</span>
       <h2 class="nash-ed-h2">Architecture boundaries &amp; customer-owned systems</h2>
@@ -507,103 +554,7 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
       </ul>
     </section>` : ''}
 
-    ${excluded.length ? `<section class="nash-ed-section" id="ed-arch-excluded">
-      <span class="nash-ed-kicker">Not Selected</span>
-      <h2 class="nash-ed-h2">Alternatives &amp; excluded approaches</h2>
-      ${table(excluded)}
-    </section>` : ''}
-  `;
-
-  const tree = [
-    { id: 'ed-arch-rec', label: 'Recommendation' },
-    ...(recommended.length ? [{ id: 'ed-arch-recommended', label: 'Recommended stack', val: String(recommended.length) }] : []),
-    ...(conditional.length ? [{ id: 'ed-arch-conditional', label: 'Conditional add-ons', val: String(conditional.length) }] : []),
-    ...((view.architectureBoundary || external.length) ? [{ id: 'ed-arch-boundary', label: 'Customer boundaries' }] : []),
-    ...(excluded.length ? [{ id: 'ed-arch-excluded', label: 'Excluded approaches', val: String(excluded.length) }] : []),
-  ];
-
-  return { html, tree };
-}
-
-function renderUseCasesTab(view) {
-  const cases = Array.isArray(view.useCases) ? view.useCases : [];
-  const html = `
-    <section class="nash-ed-section" id="ed-uc-intro">
-      <span class="nash-ed-kicker">Customer Value &amp; Proof</span>
-      <h2 class="nash-ed-h2">Priority use cases &amp; demo storyline</h2>
-      <p class="nash-ed-p">Each use case links the proposed Adobe stack to a concrete buyer workflow, acceptance proof, and prerequisites before production rollout.</p>
-      ${cases.length ? cases.map((uc, idx) => {
-    const title = uc.name || uc.title || `Use case ${idx + 1}`;
-    const products = Array.isArray(uc.products) ? uc.products : (uc.solutions || []);
-    const prereqs = Array.isArray(uc.prerequisites) ? uc.prerequisites : [];
-    return `<article class="nash-ed-use-case" id="ed-uc-${idx}">
-        <div class="nash-ed-use-case__meta">
-          <span>${String(idx + 1).padStart(2, '0')}</span>
-          <span class="nash-ed-tag ${uc.priority === 'Core' ? 'nash-ed-tag--accent' : ''}">${escapeHtml(uc.priority || 'Priority')}</span>
-          ${refButtons(uc.evidenceRefs, 'evidence')}
-        </div>
-        <h3>${escapeHtml(title)}</h3>
-        <dl class="nash-ed-kv-grid">
-          ${uc.persona ? `<dt>Persona</dt><dd>${escapeHtml(uc.persona)}</dd>` : ''}
-          ${uc.journey ? `<dt>Journey</dt><dd>${escapeHtml(uc.journey)}</dd>` : ''}
-          ${uc.outcome ? `<dt>Outcome</dt><dd>${escapeHtml(uc.outcome)}</dd>` : ''}
-          ${uc.proof ? `<dt>Demo proof</dt><dd>${escapeHtml(uc.proof)}</dd>` : ''}
-          ${products.length ? `<dt>Products</dt><dd>${escapeHtml(products.join(' · '))}</dd>` : ''}
-          ${prereqs.length ? `<dt>Prerequisites</dt><dd><ul class="nash-ed-bullet-list">${prereqs.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></dd>` : ''}
-        </dl>
-      </article>`;
-  }).join('') : '<p class="nash-ed-lead-note">No priority use cases were captured in this assessment.</p>'}
-    </section>
-  `;
-
-  const tree = cases.map((uc, idx) => {
-    const name = uc.name || uc.title || `Use case ${idx + 1}`;
-    return {
-      id: `ed-uc-${idx}`,
-      label: name.length > 30 ? `${name.slice(0, 29)}…` : name,
-      val: uc.priority || '',
-    };
-  });
-
-  return { html, tree: tree.length ? tree : [{ id: 'ed-uc-intro', label: 'Use cases' }] };
-}
-
-function renderPlaybookTab(assessment, view) {
-  const competitors = Array.isArray(view.competitors) ? view.competitors : [];
-  const delivery = Array.isArray(view.deliveryPath) ? view.deliveryPath : [];
-  const refs = (view.publicReferences || []).filter((item) => isCustomerShareableUrl(item.url));
-  const seen = new Set();
-  const discovery = [];
-  const pushQuestion = (text, dim) => {
-    const clean = String(text || '').trim();
-    if (!clean || /^none\b/i.test(clean)) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    discovery.push({ dim: dim || 'Discovery', text: clean });
-  };
-  (view.dimensionDetails || []).forEach((d) => {
-    (d.unknowns || []).forEach((u) => pushQuestion(u, d.name || d.dimension));
-  });
-  (assessment.confidence || view.confidence || []).forEach((c) => {
-    if (c.scoreChanger) pushQuestion(c.scoreChanger, c.dimension);
-  });
-
-  const html = `
-    <section class="nash-ed-section" id="ed-play-comp">
-      <span class="nash-ed-kicker">Competitive Landscape</span>
-      <h2 class="nash-ed-h2">Named vendors &amp; positioning</h2>
-      ${competitors.length ? `<div class="nash-ed-table-wrap"><table class="nash-ed-table">
-        <thead><tr><th>Vendor</th><th>Where Adobe wins</th><th>Watch out &amp; proof</th></tr></thead>
-        <tbody>${competitors.map((c) => `<tr>
-          <td><strong>${escapeHtml(c.name || '')}</strong><small>${escapeHtml(c.status || '')}</small></td>
-          <td>${escapeHtml(c.win || '')}</td>
-          <td>${escapeHtml(c.lose || '')}${c.proof ? `<small>Proof: ${escapeHtml(c.proof)}</small>` : ''}</td>
-        </tr>`).join('')}</tbody>
-      </table></div>` : '<p class="nash-ed-lead-note">No named competitors were captured in this assessment.</p>'}
-    </section>
-
-    ${delivery.length ? `<section class="nash-ed-section" id="ed-play-delivery">
+    ${delivery.length ? `<section class="nash-ed-section" id="ed-arch-delivery">
       <span class="nash-ed-kicker">Phased Rollout</span>
       <h2 class="nash-ed-h2">Crawl, Walk, Run delivery path</h2>
       <div class="nash-ed-stack-list">
@@ -621,40 +572,117 @@ function renderPlaybookTab(assessment, view) {
       </div>
     </section>` : ''}
 
-    ${discovery.length ? `<section class="nash-ed-section" id="ed-play-discovery">
-      <span class="nash-ed-kicker">Customer Call Prep</span>
-      <h2 class="nash-ed-h2">Questions to validate next</h2>
-      <ol class="nash-ed-num-list">
-        ${discovery.slice(0, 10).map((q, i) => `<li>
-          <span class="nash-ed-num-list__idx">${String(i + 1).padStart(2, '0')}</span>
-          <span><strong class="nash-ed-ink">${escapeHtml(q.dim)}:</strong> ${escapeHtml(q.text)}</span>
-        </li>`).join('')}
-      </ol>
-    </section>` : ''}
-
-    ${refs.length ? `<section class="nash-ed-section" id="ed-play-refs">
-      <span class="nash-ed-kicker">Public &amp; Shareable</span>
-      <h2 class="nash-ed-h2">Reference pack</h2>
-      <div class="nash-ed-stack-list">
-        ${refs.map((r) => `<div class="nash-ed-stack-row">
-          <div class="nash-ed-stack-row__left">
-            <strong><a class="nash-ed-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.title || 'Public reference')} &nearr;</a></strong>
-            <span>${escapeHtml(r.kind || 'Reference')}</span>
-          </div>
-          <div class="nash-ed-stack-row__right">
-            <p>${escapeHtml(r.relevance || '')}</p>
-            ${r.supports ? `<p class="nash-ed-lead-note nash-ed-mt-xs">Supports: ${escapeHtml(r.supports)}</p>` : ''}
-          </div>
-        </div>`).join('')}
-      </div>
+    ${excluded.length ? `<section class="nash-ed-section" id="ed-arch-excluded">
+      <span class="nash-ed-kicker">Not Selected</span>
+      <h2 class="nash-ed-h2">Alternatives &amp; excluded approaches</h2>
+      ${table(excluded)}
     </section>` : ''}
   `;
 
   const tree = [
-    { id: 'ed-play-comp', label: 'Competitors', val: String(competitors.length) },
-    ...(delivery.length ? [{ id: 'ed-play-delivery', label: 'Delivery path', val: String(delivery.length) }] : []),
-    ...(discovery.length ? [{ id: 'ed-play-discovery', label: 'Discovery questions', val: String(Math.min(10, discovery.length)) }] : []),
-    ...(refs.length ? [{ id: 'ed-play-refs', label: 'Public references', val: String(refs.length) }] : []),
+    { id: 'ed-arch-rec', label: 'Recommendation' },
+    ...(recommended.length ? [{ id: 'ed-arch-recommended', label: 'Recommended stack', val: String(recommended.length) }] : []),
+    ...(conditional.length ? [{ id: 'ed-arch-conditional', label: 'Conditional add-ons', val: String(conditional.length) }] : []),
+    ...(hasAiArch ? [{ id: 'ed-arch-ai', label: 'AI, Coworker & MCP' }] : []),
+    ...((view.architectureBoundary || external.length) ? [{ id: 'ed-arch-boundary', label: 'Customer boundaries' }] : []),
+    ...(delivery.length ? [{ id: 'ed-arch-delivery', label: 'Delivery path', val: String(delivery.length) }] : []),
+    ...(excluded.length ? [{ id: 'ed-arch-excluded', label: 'Excluded approaches', val: String(excluded.length) }] : []),
+  ];
+
+  return { html, tree };
+}
+
+function renderUseCasesTab(view) {
+  const cases = Array.isArray(view.useCases) ? view.useCases : [];
+  const aiDetail = (view.dimensionDetails || []).find(
+    (d) => /ai\s*&\s*agentic/i.test(d.name || d.dimension || ''),
+  );
+  const aiWorkflowCriteria = (aiDetail?.criteria || []).filter(
+    (c) => /coworker|mcp|agent|native/i.test(c.criterion || ''),
+  );
+  const html = `
+    <section class="nash-ed-section" id="ed-uc-intro">
+      <span class="nash-ed-kicker">Customer Value &amp; Proof</span>
+      <h2 class="nash-ed-h2">Priority use cases &amp; demo storyline</h2>
+      <p class="nash-ed-p">Each use case links the proposed Adobe stack to a concrete buyer workflow, acceptance proof, and prerequisites before production rollout.</p>
+      ${cases.length ? cases.map((uc, idx) => {
+    const title = uc.name || uc.title || `Use case ${idx + 1}`;
+    const products = Array.isArray(uc.products) ? uc.products : (uc.solutions || []);
+    const prereqs = Array.isArray(uc.prerequisites) ? uc.prerequisites : [];
+    const agent = String(uc.aiCoworker || uc.agent || '').trim();
+    const hasAgent = agent && !/^(none|n\/a|not required|not applicable)$/i.test(agent);
+    return `<article class="nash-ed-use-case" id="ed-uc-${idx}">
+        <div class="nash-ed-use-case__meta">
+          <span>${String(idx + 1).padStart(2, '0')}</span>
+          <span class="nash-ed-tag ${uc.priority === 'Core' ? 'nash-ed-tag--accent' : ''}">${escapeHtml(uc.priority || 'Priority')}</span>
+          ${refButtons(uc.evidenceRefs, 'evidence')}
+        </div>
+        <h3>${escapeHtml(title)}</h3>
+        <dl class="nash-ed-kv-grid">
+          ${uc.persona ? `<dt>Persona</dt><dd>${escapeHtml(uc.persona)}</dd>` : ''}
+          ${uc.journey ? `<dt>Journey</dt><dd>${escapeHtml(uc.journey)}</dd>` : ''}
+          ${uc.outcome ? `<dt>Outcome</dt><dd>${escapeHtml(uc.outcome)}</dd>` : ''}
+          ${uc.proof ? `<dt>Demo proof</dt><dd>${escapeHtml(uc.proof)}</dd>` : ''}
+          ${products.length ? `<dt>Products</dt><dd>${escapeHtml(products.join(' · '))}</dd>` : ''}
+          ${hasAgent ? `<dt>AI &amp; Coworker</dt><dd>${escapeHtml(agent)}</dd>` : ''}
+          ${prereqs.length ? `<dt>Prerequisites</dt><dd><ul class="nash-ed-bullet-list">${prereqs.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul></dd>` : ''}
+        </dl>
+      </article>`;
+  }).join('') : '<p class="nash-ed-lead-note">No priority use cases were captured in this assessment.</p>'}
+    </section>
+
+    ${aiWorkflowCriteria.length ? `<section class="nash-ed-section" id="ed-uc-coworker">
+      <span class="nash-ed-kicker">AI &amp; Agentic Workflows</span>
+      <h2 class="nash-ed-h2">How Coworker, MCP &amp; AI change day-to-day work</h2>
+      <div class="nash-ed-table-wrap"><table class="nash-ed-table">
+        <thead><tr><th>AI capability</th><th>Readiness</th><th>Workflow impact for this customer</th></tr></thead>
+        <tbody>${aiWorkflowCriteria.map((c) => {
+    const good = c.status === 'supported' || c.status === 'met';
+    return `<tr>
+          <td><strong>${escapeHtml(c.criterion || '')}</strong></td>
+          <td><span class="nash-ed-tag ${good ? 'nash-ed-tag--good' : 'nash-ed-tag--warn'}">${escapeHtml(c.status || '')}</span></td>
+          <td>${escapeHtml(c.rationale || c.explanation || '')} ${refButtons(c.evidenceRefs, 'evidence')}</td>
+        </tr>`;
+  }).join('')}</tbody>
+      </table></div>
+    </section>` : ''}
+  `;
+
+  const tree = [
+    ...cases.map((uc, idx) => {
+      const name = uc.name || uc.title || `Use case ${idx + 1}`;
+      return {
+        id: `ed-uc-${idx}`,
+        label: name.length > 30 ? `${name.slice(0, 29)}…` : name,
+        val: uc.priority || '',
+      };
+    }),
+    ...(aiWorkflowCriteria.length ? [{ id: 'ed-uc-coworker', label: 'Coworker & MCP upside' }] : []),
+  ];
+
+  return { html, tree: tree.length ? tree : [{ id: 'ed-uc-intro', label: 'Use cases' }] };
+}
+
+function renderCompetitionTab(view) {
+  const competitors = Array.isArray(view.competitors) ? view.competitors : [];
+
+  const html = `
+    <section class="nash-ed-section" id="ed-comp-landscape">
+      <span class="nash-ed-kicker">Competitive Landscape</span>
+      <h2 class="nash-ed-h2">Named vendors &amp; positioning</h2>
+      ${competitors.length ? `<div class="nash-ed-table-wrap"><table class="nash-ed-table">
+        <thead><tr><th>Vendor</th><th>Where Adobe wins</th><th>Watch out &amp; proof</th></tr></thead>
+        <tbody>${competitors.map((c) => `<tr>
+          <td><strong>${escapeHtml(c.name || '')}</strong><small>${escapeHtml(c.status || '')}</small></td>
+          <td>${escapeHtml(c.win || '')}</td>
+          <td>${escapeHtml(c.lose || '')}${c.proof ? `<small>Proof: ${escapeHtml(c.proof)}</small>` : ''}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : '<p class="nash-ed-lead-note">No named competitors were captured in this assessment.</p>'}
+    </section>
+  `;
+
+  const tree = [
+    { id: 'ed-comp-landscape', label: 'Competitors', val: String(competitors.length) },
   ];
 
   return { html, tree };
@@ -726,6 +754,7 @@ function renderRequirementsTab(view) {
 function renderSourcesTab(assessment, view) {
   const gates = Array.isArray(view.verificationGates) ? view.verificationGates : [];
   const evidence = assessment.evidence || view.evidence || [];
+  const refs = (view.publicReferences || []).filter((item) => isCustomerShareableUrl(item.url));
 
   const html = `
     ${gates.length ? `<section class="nash-ed-section" id="ed-src-gates">
@@ -755,11 +784,29 @@ function renderSourcesTab(assessment, view) {
         </tr>`).join('')}</tbody>
       </table></div>` : '<p class="nash-ed-lead-note">No evidence records were captured in this assessment.</p>'}
     </section>
+
+    ${refs.length ? `<section class="nash-ed-section" id="ed-src-refs">
+      <span class="nash-ed-kicker">Public &amp; Shareable</span>
+      <h2 class="nash-ed-h2">Public references (${refs.length})</h2>
+      <div class="nash-ed-stack-list">
+        ${refs.map((r) => `<div class="nash-ed-stack-row">
+          <div class="nash-ed-stack-row__left">
+            <strong><a class="nash-ed-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.title || 'Public reference')} &nearr;</a></strong>
+            <span>${escapeHtml(r.kind || 'Reference')}</span>
+          </div>
+          <div class="nash-ed-stack-row__right">
+            <p>${escapeHtml(r.relevance || '')}</p>
+            ${r.supports ? `<p class="nash-ed-lead-note nash-ed-mt-xs">Supports: ${escapeHtml(r.supports)}</p>` : ''}
+          </div>
+        </div>`).join('')}
+      </div>
+    </section>` : ''}
   `;
 
   const tree = [
     ...(gates.length ? [{ id: 'ed-src-gates', label: 'Verification gates', val: String(gates.length) }] : []),
     { id: 'ed-src-evidence', label: 'Evidence register', val: String(evidence.length) },
+    ...(refs.length ? [{ id: 'ed-src-refs', label: 'Public references', val: String(refs.length) }] : []),
   ];
 
   return { html, tree };
@@ -785,11 +832,11 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
 
   const panels = {
     summary: renderSummaryTab(assessment, view),
-    scorecard: renderScorecardTab(assessment, view, unevidenced),
     architecture: renderArchitectureTab(view, archDiagramHtml),
     'use-cases': renderUseCasesTab(view),
-    playbook: renderPlaybookTab(assessment, view),
+    competition: renderCompetitionTab(view),
     requirements: renderRequirementsTab(view),
+    scorecard: renderScorecardTab(assessment, view, unevidenced),
     sources: renderSourcesTab(assessment, view),
   };
 
@@ -927,8 +974,9 @@ export function wireEditorialReport(block, {
     head?.classList.toggle('is-scrolled', top > 12);
 
     const heroTitle = report.querySelector('.nash-ed-hero__title');
-    if (heroTitle && railTitle) {
-      const visible = heroTitle.getBoundingClientRect().bottom < offsetTop + 72;
+    if (railTitle) {
+      const heroHidden = !heroTitle || Boolean(heroTitle.closest('[hidden]'));
+      const visible = heroHidden || heroTitle.getBoundingClientRect().bottom < offsetTop + 72;
       railTitle.classList.toggle('is-visible', visible);
     }
 
@@ -1018,6 +1066,9 @@ export function wireEditorialReport(block, {
       railMeta.textContent = `${readMin} MIN READ · ${fitLabel}`;
     }
 
+    const hero = report.querySelector('.nash-ed-hero');
+    if (hero) hero.hidden = tabId !== 'summary';
+
     onTabChange(tabId);
 
     if (pendingTarget) {
@@ -1028,9 +1079,10 @@ export function wireEditorialReport(block, {
       return;
     }
 
-    if (scrollTop) {
-      const hero = report.querySelector('.nash-ed-hero');
-      if (scrollHost && hero) {
+    if (scrollTop && scrollHost) {
+      if (tabId !== 'summary') {
+        scrollHost.scrollTo({ top: 0, behavior: 'instant' });
+      } else if (hero) {
         const heroBottom = hero.offsetTop + hero.offsetHeight;
         if (scrollHost.scrollTop > heroBottom) {
           scrollHost.scrollTo({ top: Math.max(0, heroBottom - 20), behavior: 'instant' });

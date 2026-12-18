@@ -120,10 +120,10 @@ test('renderDossier renders canonical assessmentView without throwing and shows 
     ...projection,
   });
 
-  const rows = html.match(/class="nash-ed-score-item"/g) || [];
-  assert.equal(rows.length, 7);
   const disclosures = html.match(/class="nash-ed-disclosure"/g) || [];
   assert.equal(disclosures.length, 7);
+  assert.match(html, /id="ed-rationale"/);
+  assert.match(html, /id="ed-arch-ai"/);
   assert.match(html, /class="nash-ed-rail__tree"/);
   assert.match(html, /class="nash-ed-rail__progress"/);
   assert.match(html, /class="nash-ed-rail__share"/);
@@ -145,8 +145,9 @@ test('renderDossier renders published canonical assessmentView even when reportM
     reportMarkdown: '',
   });
 
-  const rows = html.match(/class="nash-ed-score-item"/g) || [];
-  assert.equal(rows.length, 7);
+  const disclosures = html.match(/class="nash-ed-disclosure"/g) || [];
+  assert.equal(disclosures.length, 7);
+  assert.match(html, /id="ed-rationale"/);
   assert.match(html, /class="nash-ed-rail__tree"/);
   assert.doesNotMatch(html, /Preparing the assessment/);
 });

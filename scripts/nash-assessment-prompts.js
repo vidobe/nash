@@ -58,6 +58,7 @@ export function assessmentContractTemplate() {
       persona: '<customer team>',
       journey: '<trigger, action, review and delivery>',
       products: ['<actual product/capability>'],
+      aiCoworker: '<how native product AI, product agents, Adobe Coworker, or MCP accelerate this workflow — or Not applicable>',
       requirements: ['<actual requirement ID>'],
       outcome: '<business outcome>',
       proof: '<measurable demonstration>',
@@ -202,6 +203,8 @@ HOW TO ASSESS
 - Rate ALL seven dimensions exactly once with the rubric below: ${ASSESSMENT_DIMENSIONS.join('; ')}. Each dimension needs a scoreRationale that explains why this rating and not one higher or lower, 2-5 customer-specific criteria with evidence, its unknowns, and a confidence entry whose scoreChanger names the evidence that would move the rating. Set the confidence basis to "evidence" when customer-specific evidence supports the rating, or "default" when there is none and the rating is the rubric default of 3.
 - Commercial Viability and Competitive Position: use the evidence on budget, procurement, timing, incumbents, the Adobe relationship and named competitors. Where there is none, follow the rubric and say exactly what to find out. Give every competitor one status: incumbent, named or typical.
 - Architecture: record the ONE baseline in solutions with a selection for every entry; a conditional entry names its trigger in dependencies. An older stack needs an entry in architecture.legacyExceptions with requirement, modernApproach, legacyApproach, reason, tradeOff and evidenceRefs. Otherwise that array is empty.
+- AI, Coworker & MCP: evaluate native product AI, named product agents, Adobe Coworker, and MCP servers/integrations across ALL selected Adobe solutions (not only AEM), and populate each useCases[].aiCoworker with how those capabilities transform the customer's day-to-day workflow (with honest availability, entitlement, and governance boundaries).
+- Customer references: actively prioritize 2-3 verified public Adobe customer stories (publicReferences with kind "customer-story") matching the customer's industry, region, or core use cases so the account team has immediate social proof.
 - Use ONE verificationGates register (G1, G2, ...) with owners and measurable acceptance for the genuinely open items. Every gate ID cited anywhere, including prose and component dependencies, MUST exist in that register.
 - Do not state a total score or verdict: Nash computes both from your ratings and the requirement matrix.
 

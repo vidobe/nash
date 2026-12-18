@@ -10054,12 +10054,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 /* Requirements terminal filter bar */
 .nash-session .nash-ed-req-controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0 18px;
-  border-bottom: 1px solid var(--ed-rule);
-  margin-bottom: 6px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0 18px;
+  margin-bottom: 4px;
 }
 
 .nash-session .nash-ed-req-search {
@@ -10067,16 +10065,11 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   min-width: 220px;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--ed-rule-strong);
   padding: 6px 2px;
   font-family: var(--ed-mono);
   font-size: 12.5px;
   color: var(--ed-ink);
   outline: none;
-}
-
-.nash-session .nash-ed-req-search:focus {
-  border-bottom-color: var(--ed-accent);
 }
 
 .nash-session .nash-ed-req-search::placeholder {
@@ -10929,14 +10922,12 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 .nash-session .nash-ed-kv-grid {
   display: grid;
   grid-template-columns: 148px minmax(0, 1fr);
-  gap: 0 24px;
+  gap: 14px 24px;
   margin: 18px 0 0;
-  border-top: 1px solid var(--ed-rule);
 }
 
 .nash-session .nash-ed-kv-grid dt {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--ed-rule);
+  padding: 2px 0 0;
   font-family: var(--ed-mono);
   font-size: 11px;
   font-weight: 500;
@@ -10948,8 +10939,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 
 .nash-session .nash-ed-kv-grid dd {
   margin: 0;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--ed-rule);
+  padding: 0;
   font-size: 15px;
   line-height: 1.65;
   color: var(--ed-ink-2);
@@ -10964,10 +10954,14 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
-  min-width: 220px;
-  border-bottom: 1px solid var(--ed-rule-strong);
+  width: 100%;
+  border-bottom: 1px solid var(--ed-rule);
   padding-bottom: 4px;
+  transition: border-color 0.14s ease;
+}
+
+.nash-session .nash-ed-req-search-wrap:focus-within {
+  border-bottom-color: var(--ed-accent);
 }
 
 .nash-session .nash-ed-req-prompt {
@@ -10980,31 +10974,31 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 .nash-session .nash-ed-req-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
 }
 
 .nash-session .nash-ed-req-chip {
-  padding: 4px 8px;
-  border: 1px solid var(--ed-rule);
-  border-radius: 4px;
-  background: transparent;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--ed-bg-elev);
   color: var(--ed-ink-3);
   font-family: var(--ed-mono);
   font-size: 10.5px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 
 .nash-session .nash-ed-req-chip:hover {
   color: var(--ed-ink);
-  border-color: var(--ed-rule-strong);
 }
 
+.nash-session .nash-ed-req-chip.is-active,
 .nash-session .nash-ed-req-chip[aria-pressed='true'] {
   color: var(--ed-ink);
-  border-color: var(--ed-accent);
   background: var(--ed-accent-soft);
 }
 
@@ -11012,7 +11006,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   font-family: var(--ed-mono);
   font-size: 11px;
   color: var(--ed-ink-4);
-  margin: 10px 0 6px;
+  margin: 0 0 0 6px;
 }
 
 /* Right rail sections & links */
