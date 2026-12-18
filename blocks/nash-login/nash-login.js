@@ -105,12 +105,17 @@ const ALIEN_PALETTE = {
   Y: '#fde047',
   T: '#10b981',
   M: '#ef4444',
+  F: '#f472b6',
+  H: '#fbcfe8',
+  S: '#38bdf8',
+  A: '#fef08a',
 };
 
 const HIDDEN_ALIENS = [
   {
     rx: 0.14,
     ry: 0.43,
+    hex: '#4ade80',
     glow: '74, 222, 128',
     phase: 0,
     sprite: [
@@ -130,8 +135,9 @@ const HIDDEN_ALIENS = [
   {
     rx: 0.85,
     ry: 0.31,
+    hex: '#c084fc',
     glow: '192, 132, 252',
-    phase: 2.1,
+    phase: 1.3,
     sprite: [
       '...KKKKK...',
       '..KPPVPPK..',
@@ -149,8 +155,9 @@ const HIDDEN_ALIENS = [
   {
     rx: 0.69,
     ry: 0.84,
+    hex: '#fb923c',
     glow: '251, 146, 60',
-    phase: 4.2,
+    phase: 2.6,
     sprite: [
       '..KY...YK..',
       '..KO...OK..',
@@ -163,6 +170,66 @@ const HIDDEN_ALIENS = [
       '.K.KOOOK.K.',
       '...KO.OK...',
       '..KK...KK..',
+    ],
+  },
+  {
+    rx: 0.24,
+    ry: 0.82,
+    hex: '#f472b6',
+    glow: '244, 114, 182',
+    phase: 3.9,
+    sprite: [
+      '....KKK....',
+      '..KKFFFKK..',
+      '.KFFHFFFFK.',
+      '.KFFKFFKFK.',
+      'KFFFWFFWFFK',
+      'KFFFFFFFFFK',
+      '.KFFKFKFFK.',
+      '..KFFFFFK..',
+      '.KF.KFK.FK.',
+      '.K..K.K..K.',
+      '...........',
+    ],
+  },
+  {
+    rx: 0.48,
+    ry: 0.28,
+    hex: '#38bdf8',
+    glow: '56, 189, 248',
+    phase: 5.1,
+    sprite: [
+      '...KKKKK...',
+      '..KSSCSSK..',
+      '.KSSCCSSSK.',
+      '.KSSKSSKSK.',
+      '.KSSWSSWSK.',
+      '.KSSSSSSSK.',
+      '..KSSSSSK..',
+      '.KS.KSK.SK.',
+      '.KS.KSK.SK.',
+      '.K...K...K.',
+      '...........',
+    ],
+  },
+  {
+    rx: 0.36,
+    ry: 0.16,
+    hex: '#fde047',
+    glow: '253, 224, 71',
+    phase: 0.8,
+    sprite: [
+      '.K.......K.',
+      '.KY.....YK.',
+      '..KKYYYKK..',
+      '.KYYAYYYYK.',
+      '.KYYKYYKYK.',
+      '.KYYWYYWYK.',
+      '.KYYYYYYYK.',
+      '..KYYKYYK..',
+      '..KY...YK..',
+      '..KK...KK..',
+      '...........',
     ],
   },
 ];
@@ -464,7 +531,8 @@ function buildStarfield(w, h) {
   return dots;
 }
 
-function drawUfo(ctx, x, y, px, activeLight, adobeBadge) {
+function drawUfo(ctx, x, y, px, activeLight, adobeBadge, passengers = []) {
+  const seatColors = passengers.map((p) => p.tpl.hex);
   UFO_SPRITE.forEach((row, r) => {
     for (let c = 0; c < row.length; c += 1) {
       const ch = row[c];
@@ -472,7 +540,7 @@ function drawUfo(ctx, x, y, px, activeLight, adobeBadge) {
         let color = UFO_PALETTE[ch];
         if (!color && ch >= '1' && ch <= '5') {
           const idx = Number(ch) - 1;
-          color = idx === activeLight ? '#ff7c6e' : '#eb1000';
+          color = seatColors[idx] || (idx === activeLight ? '#ff7c6e' : '#eb1000');
         }
         if (color) {
           ctx.fillStyle = color;
@@ -482,10 +550,43 @@ function drawUfo(ctx, x, y, px, activeLight, adobeBadge) {
     }
   });
 
+  // Draw rescued mini-aliens visibly sitting inside the glass dome beside the Adobe "A"
+  if (passengers.length > 0) {
+    const seats = [
+      { col: 9.0, row: 9.8 },
+      { col: 26.0, row: 9.8 },
+      { col: 10.2, row: 5.5 },
+      { col: 24.8, row: 5.5 },
+    ];
+    const miniPx = Math.max(1, px * 0.48);
+    passengers.slice(0, seats.length).forEach((p, idx) => {
+      const seat = seats[idx];
+      const ax = x + seat.col * px;
+      const ay = y + seat.row * px;
+      const { sprite } = p.tpl;
+      const sw = sprite[0].length * miniPx;
+      const sh = sprite.length * miniPx;
+      const sx = Math.round(ax - sw / 2);
+      const sy = Math.round(ay - sh / 2);
+      sprite.forEach((row, r) => {
+        for (let c = 0; c < row.length; c += 1) {
+          const color = ALIEN_PALETTE[row[c]];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(sx + c * miniPx, sy + r * miniPx, miniPx, miniPx);
+          }
+        }
+      });
+    });
+    // Subtle cyan glass sheen over the cockpit so aliens look tucked behind the dome
+    ctx.fillStyle = 'rgba(204, 234, 250, 0.18)';
+    ctx.fillRect(x + 6 * px, y + 3 * px, 23 * px, 10 * px);
+  }
+
   if (adobeBadge) {
-    const badgeSize = Math.round(10 * px);
+    const badgeSize = Math.round(9 * px);
     const bx = Math.round(x + (UFO_SPRITE[0].length * px - badgeSize) / 2);
-    const by = Math.round(y + 2.5 * px);
+    const by = Math.round(y + 3 * px);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(adobeBadge, bx, by, badgeSize, badgeSize);
   }
@@ -498,7 +599,23 @@ function mountSpaceScene(block) {
   if (!ctx) return;
 
   const adobeBadge = buildAdobeBadge();
-  const alienStates = HIDDEN_ALIENS.map(() => ({ opacity: 0 }));
+  const MAX_PASSENGERS = 5;
+  const passengers = [];
+  const beamingIn = [];
+  const popped = [];
+  const sparks = [];
+  const fieldAliens = HIDDEN_ALIENS.slice(0, 5).map((tpl, i) => ({
+    tpl,
+    x: 0,
+    y: 0,
+    rx: tpl.rx,
+    ry: tpl.ry,
+    opacity: 0,
+    phase: tpl.phase,
+    ready: false,
+    id: i,
+  }));
+  let beamUntil = 0;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let w = 0;
@@ -573,6 +690,28 @@ function mountSpaceScene(block) {
     return { x: w * 0.22, y: h * 0.28 };
   };
 
+  const respawnFieldAlien = (slot) => {
+    const spot = pickPortalSpot();
+    let best = spot;
+    // Try to stay away from the UFO so a freshly spawned alien isn't instantly scooped
+    for (let k = 0; k < 10; k += 1) {
+      const cand = pickPortalSpot();
+      if (Math.hypot(cand.x - ship.x, cand.y - ship.y) > 200) {
+        best = cand;
+        break;
+      }
+    }
+    const nextTpl = HIDDEN_ALIENS[Math.floor(Math.random() * HIDDEN_ALIENS.length)];
+    slot.tpl = nextTpl;
+    slot.x = best.x;
+    slot.y = best.y;
+    slot.rx = best.x / Math.max(1, w);
+    slot.ry = best.y / Math.max(1, h);
+    slot.opacity = 0;
+    slot.phase = Math.random() * Math.PI * 2;
+    slot.ready = true;
+  };
+
   const homePos = () => ({
     x: w <= 820 ? w * 0.5 : w * 0.31,
     y: w <= 820 ? h * 0.88 : h * 0.76,
@@ -588,6 +727,11 @@ function mountSpaceScene(block) {
     ctx.imageSmoothingEnabled = false;
     dots = buildStarfield(w, h);
     const home = homePos();
+    fieldAliens.forEach((slot) => {
+      slot.x = w * slot.rx;
+      slot.y = h * slot.ry;
+      slot.ready = true;
+    });
     if (!chomper.initialized) {
       const [startCorner] = getCorners();
       chomper.x = startCorner.x;
@@ -641,25 +785,42 @@ function mountSpaceScene(block) {
     const shipW = UFO_SPRITE[0].length * px;
     const shipH = UFO_SPRITE.length * px;
 
-    // Reveal hidden pixel-art aliens only when the cursor or UFO comes close
+    // Reveal hidden friendly aliens when cursor/UFO nears; tractor-beam them
+    // right INSIDE the UFO when it passes over them (up to 5 porthole seats).
     const revealRadius = 210;
-    HIDDEN_ALIENS.forEach((alien, i) => {
-      const ax = w * alien.rx;
-      const ay = h * alien.ry;
+    const totalAboard = passengers.length + beamingIn.length;
+    fieldAliens.forEach((slot) => {
+      if (!slot.ready) return;
+      const ax = slot.x;
+      const ay = slot.y;
       const dPointer = ship.hasPointer
         ? Math.hypot(ship.targetX - ax, ship.targetY - ay)
         : Infinity;
-      const dShip = Math.hypot(ship.x - ax, ship.y - ay);
+      const dShip = ship.state === 'flying'
+        ? Math.hypot(ship.x - ax, ship.y - ay)
+        : Infinity;
+
+      if (!reducedMotion && ship.state === 'flying' && dShip < 50 && totalAboard < MAX_PASSENGERS) {
+        beamUntil = t + 380;
+        beamingIn.push({
+          tpl: slot.tpl,
+          startX: ax,
+          startY: ay,
+          born: t,
+        });
+        respawnFieldAlien(slot);
+        return;
+      }
+
       const nearest = Math.min(dPointer, dShip);
       const targetOpacity = nearest < revealRadius
         ? Math.min(1, (revealRadius - nearest) / (revealRadius * 0.55))
         : 0;
-      const st = alienStates[i];
-      st.opacity += (targetOpacity - st.opacity) * 0.08;
-      if (st.opacity > 0.01) {
-        const floatY = reducedMotion ? 0 : Math.sin(t * 0.003 + alien.phase) * 4;
-        const popY = (1 - st.opacity) * 10;
-        drawAlien(ctx, alien.sprite, ax, ay + floatY + popY, px, st.opacity, alien.glow);
+      slot.opacity += (targetOpacity - slot.opacity) * 0.08;
+      if (slot.opacity > 0.01) {
+        const floatY = reducedMotion ? 0 : Math.sin(t * 0.003 + slot.phase) * 4;
+        const popY = (1 - slot.opacity) * 10;
+        drawAlien(ctx, slot.tpl.sprite, ax, ay + floatY + popY, px, slot.opacity, slot.tpl.glow);
       }
     });
 
@@ -701,20 +862,22 @@ function mountSpaceScene(block) {
 
     if (!reducedMotion) {
       if (ship.state === 'flying') {
+        const weightFactor = 1 / (1 + passengers.length * 0.22);
         const dx = ship.targetX - ship.x;
         const dy = ship.targetY - ship.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 24) {
-          const thrust = Math.min(0.055, dist * 0.00022);
+          const thrust = Math.min(0.055, dist * 0.00022) * weightFactor;
           ship.vx += (dx / dist) * thrust;
           ship.vy += (dy / dist) * thrust;
         }
         ship.vx *= 0.968;
         ship.vy *= 0.968;
+        const maxSpd = 4.5 * weightFactor;
         const speed = Math.hypot(ship.vx, ship.vy);
-        if (speed > 4.5) {
-          ship.vx = (ship.vx / speed) * 4.5;
-          ship.vy = (ship.vy / speed) * 4.5;
+        if (speed > maxSpd) {
+          ship.vx = (ship.vx / speed) * maxSpd;
+          ship.vy = (ship.vy / speed) * maxSpd;
         }
         ship.x += ship.vx;
         ship.y += ship.vy;
@@ -726,6 +889,8 @@ function mountSpaceScene(block) {
           ship.swallowStartY = ship.y;
           ship.vx = 0;
           ship.vy = 0;
+          passengers.length = 0;
+          beamingIn.length = 0;
         }
       } else if (ship.state === 'swallowing') {
         const p = Math.min(1, (t - ship.stateStart) / 420);
@@ -798,13 +963,126 @@ function mountSpaceScene(block) {
       '16, 185, 129',
     );
 
+    // Animate aliens beaming UP inside the UFO; 5th alien triggers overload confetti pop
+    for (let i = beamingIn.length - 1; i >= 0; i -= 1) {
+      const bi = beamingIn[i];
+      const p = Math.min(1, (t - bi.born) / 360);
+      if (p >= 1) {
+        passengers.push({ tpl: bi.tpl });
+        beamingIn.splice(i, 1);
+        if (passengers.length >= MAX_PASSENGERS) {
+          const colors = passengers.map((item) => item.tpl.hex);
+          passengers.forEach((item, idx) => {
+            const ang = (idx / MAX_PASSENGERS) * Math.PI * 2 + Math.random() * 0.4;
+            const spd = 2.8 + Math.random() * 2.2;
+            popped.push({
+              tpl: item.tpl,
+              x: ship.x,
+              y: ship.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 1.5,
+              rot: 0,
+              vrot: (Math.random() - 0.5) * 0.22,
+              born: t,
+            });
+          });
+          const confettiPalette = [...colors, '#ffffff', '#fde047'];
+          for (let s = 0; s < 28; s += 1) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 1.6 + Math.random() * 4.4;
+            sparks.push({
+              x: ship.x,
+              y: ship.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 1,
+              color: confettiPalette[s % confettiPalette.length],
+              born: t,
+            });
+          }
+          passengers.length = 0;
+        }
+      } else {
+        const ease = p * p;
+        const bx = bi.startX + (ship.x - bi.startX) * ease;
+        const by = bi.startY + (ship.y - bi.startY) * ease;
+        const scale = Math.max(0.32, 1 - ease * 0.68);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(scale, scale);
+        drawAlien(ctx, bi.tpl.sprite, 0, 0, px, 1, bi.tpl.glow);
+        ctx.restore();
+      }
+    }
+
+    // Draw aliens ejected during an overload confetti pop
+    for (let i = popped.length - 1; i >= 0; i -= 1) {
+      const po = popped[i];
+      const age = t - po.born;
+      if (age > 1100) {
+        popped.splice(i, 1);
+      } else {
+        po.x += po.vx;
+        po.y += po.vy;
+        po.vy += 0.06;
+        po.rot += po.vrot;
+        const alpha = Math.max(0, 1 - age / 1100);
+        ctx.save();
+        ctx.translate(po.x, po.y);
+        ctx.rotate(po.rot);
+        drawAlien(ctx, po.tpl.sprite, 0, 0, Math.max(2, px * 0.8), alpha, po.tpl.glow);
+        ctx.restore();
+      }
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i -= 1) {
+      const sp = sparks[i];
+      const age = t - sp.born;
+      if (age > 900) {
+        sparks.splice(i, 1);
+      } else {
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.96;
+        sp.vy = sp.vy * 0.96 + 0.04;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - age / 900);
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), px, px);
+        ctx.restore();
+      }
+    }
+
     if (shipVisible) {
+      const isHeavy = passengers.length >= MAX_PASSENGERS - 1;
+      const sag = ship.state === 'flying' ? passengers.length * 1.8 : 0;
       const bob = reducedMotion || ship.state !== 'flying' ? 0 : Math.sin(t * 0.0024) * 3;
       const cx = Math.round(ship.x);
-      const cy = Math.round(ship.y + bob);
-      const tilt = reducedMotion ? 0 : Math.max(-0.26, Math.min(0.26, ship.vx * 0.045));
+      const cy = Math.round(ship.y + bob + sag);
+      const wobble = isHeavy && ship.state === 'flying'
+        ? Math.sin(t * 0.014) * 0.08
+        : 0;
+      const tilt = reducedMotion
+        ? 0
+        : Math.max(-0.26, Math.min(0.26, ship.vx * 0.045)) + wobble;
 
-      // Soft cyan UFO hover beam glow underneath
+      // Cyan tractor beam when scooping an alien inside
+      if (t < beamUntil && ship.state === 'flying') {
+        const beamAlpha = ((beamUntil - t) / 380) * 0.4;
+        ctx.save();
+        ctx.fillStyle = `rgba(102, 214, 255, ${beamAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(cx - shipW * 0.16, cy + shipH * 0.36);
+        ctx.lineTo(cx + shipW * 0.16, cy + shipH * 0.36);
+        ctx.lineTo(cx + shipW * 0.46, cy + shipH * 1.25);
+        ctx.lineTo(cx - shipW * 0.46, cy + shipH * 1.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Soft UFO hover glow (pulses warm gold when 1 alien away from confetti pop)
+      const glowRgb = isHeavy ? '253, 224, 71' : '102, 214, 255';
+      const glowAlpha = isHeavy ? 0.24 + 0.14 * Math.sin(t * 0.009) : 0.24;
       const glow = ctx.createRadialGradient(
         cx,
         cy + shipH * 0.35,
@@ -813,8 +1091,8 @@ function mountSpaceScene(block) {
         cy + shipH * 0.35,
         shipW * 0.72 * ship.scale,
       );
-      glow.addColorStop(0, 'rgba(102, 214, 255, 0.24)');
-      glow.addColorStop(1, 'rgba(102, 214, 255, 0)');
+      glow.addColorStop(0, `rgba(${glowRgb}, ${glowAlpha.toFixed(3)})`);
+      glow.addColorStop(1, `rgba(${glowRgb}, 0)`);
       ctx.fillStyle = glow;
       ctx.fillRect(cx - shipW, cy - shipH * 0.6, shipW * 2, shipH * 2);
 
@@ -823,7 +1101,15 @@ function mountSpaceScene(block) {
       ctx.scale(ship.scale, ship.scale);
       ctx.rotate(tilt);
       const activeLight = reducedMotion ? 2 : Math.floor(t / 180) % 5;
-      drawUfo(ctx, Math.round(-shipW / 2), Math.round(-shipH / 2), px, activeLight, adobeBadge);
+      drawUfo(
+        ctx,
+        Math.round(-shipW / 2),
+        Math.round(-shipH / 2),
+        px,
+        activeLight,
+        adobeBadge,
+        passengers,
+      );
       ctx.restore();
     }
 
