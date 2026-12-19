@@ -28,3 +28,20 @@ export function canDelete(ownerEmail) {
   if (isAdmin()) return true;
   return (ownerEmail || '').toLowerCase() === me;
 }
+
+/**
+ * Whether the current user may edit an assessment (use Fluffy to patch content,
+ * re-run, or manage the opportunity team). Creators and admins have full edit
+ * rights; added colleagues get view + share access only.
+ * Local drafts with no owner recorded yet remain editable by the signed-in user.
+ * @param {string} ownerEmail the assessment's creator email
+ * @returns {boolean}
+ */
+export function canEdit(ownerEmail) {
+  const owner = (ownerEmail || '').trim().toLowerCase();
+  if (!owner) return true;
+  const me = currentEmail();
+  if (!me) return false;
+  if (isAdmin()) return true;
+  return owner === me;
+}

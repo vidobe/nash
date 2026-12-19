@@ -43,6 +43,9 @@ import {
   renderEditorialReport,
   wireEditorialReport,
 } from './nash-session-editorial.js';
+import { canEdit } from '../../scripts/nash-perms.js';
+import { loadTeamState } from '../../scripts/nash-team.js';
+import { openTeamModal } from './nash-session-team.js';
 
 let previousResponseId = null;
 let current = null; // assessment being viewed in chat mode
@@ -941,34 +944,20 @@ function headScoreHtml(a) {
 
 function headShareHtml(a) {
   if (!(a.reportMarkdown || a.report || a.reportHtml)) return '';
-  const showPublish = !a.published && !a.publishedUrl;
   return `<div class="nash-session-share">
     <button type="button" class="nash-session-head-share" aria-haspopup="menu" aria-expanded="false" title="Share report link or copy brief for Slack / Teams">
       <span>Share</span><span class="nash-ed-nav__caret" aria-hidden="true">&#x25BE;</span>
     </button>
     <div class="nash-session-share-menu" role="menu" hidden>
-      <button type="button" class="nash-session-share-item" data-share="link" role="menuitem">Copy summary link</button>
-      <button type="button" class="nash-session-share-item" data-share="brief" role="menuitem">Copy exec brief</button>
-      ${showPublish ? '<button type="button" class="nash-session-share-item" data-share="da" role="menuitem">Publish to DA</button>' : ''}
-      <button type="button" class="nash-session-share-item" data-share="markdown" role="menuitem">Copy Markdown</button>
+      <button type="button" class="nash-session-share-item" data-share="link" role="menuitem">Copy URL</button>
+      <button type="button" class="nash-session-share-item" data-share="brief" role="menuitem">Copy solution rationale</button>
+      <button type="button" class="nash-session-share-item" data-share="markdown" role="menuitem">Copy markdown</button>
     </div>
   </div>`;
 }
 
-async function handleShareAction(block, mode, notify) {
+async function handleShareAction(mode, notify) {
   if (!current) return false;
-  if (mode === 'da') {
-    current.autoPublish = true;
-    notify?.('Publishing brief to DA…');
-    await publishAutomatically(block);
-    if (current.publishedUrl) {
-      await copyText(current.publishedUrl);
-      notify?.('Published to DA & link copied');
-      return true;
-    }
-    notify?.(current.publishError || 'Publish did not complete');
-    return false;
-  }
   const url = current.publishedUrl || window.location.href;
   let ok = false;
   if (mode === 'brief') {
@@ -985,9 +974,9 @@ async function handleShareAction(block, mode, notify) {
   }
   if (ok) {
     const labels = {
-      link: 'Copied report link',
-      brief: 'Copied executive brief',
-      markdown: 'Copied report markdown',
+      link: 'Copied URL',
+      brief: 'Copied solution rationale',
+      markdown: 'Copied markdown',
     };
     notify?.(labels[mode] || 'Copied!');
   }
@@ -1030,13 +1019,13 @@ function wireShareActions(block) {
           toastEl.nashTimer = window.setTimeout(() => { toastEl.hidden = true; }, 2200);
         }
         const label = toggle?.querySelector('span');
-        if (label && mode !== 'da') {
+        if (label) {
           const prev = label.textContent;
           label.textContent = mode === 'link' ? 'Copied' : 'Copied!';
           window.setTimeout(() => { label.textContent = prev; }, 1600);
         }
       };
-      await handleShareAction(block, mode, notify);
+      await handleShareAction(mode, notify);
       close();
     }, { signal });
   });
@@ -1056,9 +1045,16 @@ function editorialHeadHtml(a) {
 
 function wireEditorial(block) {
   const signal = renderBindings.get(block)?.signal;
+  const openTeam = () => {
+    if (!current) return;
+    openTeamModal(current, {
+      onCopyLink: () => handleShareAction('link'),
+    });
+  };
   wireEditorialReport(block, {
     signal,
-    onShareAction: (mode, notify) => handleShareAction(block, mode, notify),
+    onShareAction: (mode, notify) => handleShareAction(mode, notify),
+    onTeamAction: openTeam,
     onTabChange: () => {
       assessmentWorkspaceFor(block)?.refresh();
     },
@@ -2839,6 +2835,8 @@ export function renderAssessment(block, record, autoRun = false) {
   const a = isCanonicalAssessment(record.assessmentView)
     ? { ...record, ...assessmentProjection(record.assessmentView) } : record;
   current = a;
+  block.classList.toggle('nash-session--readonly', !canEdit(current.user));
+  loadTeamState();
   if (hasExperimentalReportShape(current.reportMarkdown)
       && !current.experimentalReportMarkdown) {
     current.experimentalReportMarkdown = current.reportMarkdown;

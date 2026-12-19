@@ -15,6 +15,9 @@ import {
 import { assessmentTitle, slugify } from '../../scripts/da-doc.js';
 import { canDelete } from '../../scripts/nash-perms.js';
 import { getUserInfo } from '../../scripts/nash-auth.js';
+import {
+  getTeamFor, isSharedWithUser, loadTeamState, opportunityTeamKey,
+} from '../../scripts/nash-team.js';
 import { unpublishAssessment } from '../../scripts/da-publish.js';
 import { assessmentScore, dimensionPercent } from '../../scripts/nash-scoring.js';
 import {
@@ -251,27 +254,6 @@ function verdictInfo(r) {
   return { label: '', tone: 'none', style: '' };
 }
 
-const PILLAR_ACCENTS = {
-  brand: { name: 'Brand Visibility', color: '#34d399' },
-  engagement: { name: 'Customer Engagement', color: '#8f9bff' },
-  content: { name: 'Content Supply Chain', color: '#f5b941' },
-  ai: { name: 'AI Platform & Orchestration', color: '#b48cff' },
-  developer: { name: 'Developer & Extensibility', color: '#4cc3ec' },
-};
-
-function solutionPillar(solutions = '') {
-  const value = solutions.toLowerCase();
-  if (/app builder|developer|extensib/.test(value)) return PILLAR_ACCENTS.developer;
-  if (/orchestrat|intelligence|coworker|agent/.test(value)) return PILLAR_ACCENTS.ai;
-  if (/assets|workfront|express|firefly|frame|learning manager|substance/.test(value)) {
-    return PILLAR_ACCENTS.content;
-  }
-  if (/analytics|campaign|journey|marketo|target|audience|experience platform|rtcdp|cdp/.test(value)) {
-    return PILLAR_ACCENTS.engagement;
-  }
-  return PILLAR_ACCENTS.brand;
-}
-
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -302,15 +284,87 @@ function shortSolution(name) {
   return short || name;
 }
 
-function scopeLine(r) {
-  const names = solutionNames(r.solutions);
-  const short = [...new Set(names.map(shortSolution))];
-  const parts = short.slice(0, 3);
-  if (short.length > 3) parts.push(`+${short.length - 3} more`);
-  if (r.dr) parts.push(r.dr);
-  if (!parts.length) return '';
-  const title = [...names, r.dr].filter(Boolean).join(' · ');
-  return `<p class="nash-overview-scope" title="${esc(title)}">${esc(parts.join(' · '))}</p>`;
+const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+
+/* Delete an assessment: local ones from localStorage, published ones by
+   unpublishing them from DA. Permission is enforced by canDelete (client) and
+   again server-side for published reports. */
+async function deleteReport(r) {
+  // eslint-disable-next-line no-alert, no-restricted-globals
+  if (!window.confirm(`Delete the assessment${r.company ? ` for ${r.company}` : ''}? This can’t be undone.`)) return;
+  const card = document.querySelector(`.nash-overview-card[data-id="${CSS.escape(String(r.id))}"]`);
+  try {
+    if (r.isLocal) {
+      deleteAssessment(r.localId);
+      if (r.slug) await unpublishAssessment(r.slug); // also remove any published copy
+    } else if (r.slug) {
+      await unpublishAssessment(r.slug);
+    }
+    // Persist the deletion locally so it sticks across reloads even while the
+    // published query index is still catching up (it lags a publish/unpublish).
+    if (r.key) hideFromList(r.key);
+    card?.remove();
+    document.dispatchEvent(new CustomEvent('nash:overview-remove', { detail: { id: r.id }, bubbles: true }));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('Nash delete failed', err);
+    // eslint-disable-next-line no-alert
+    window.alert(err.message || 'Couldn’t delete the assessment.');
+  }
+}
+
+function openReport(r) {
+  if (r.path) {
+    // Cache-bust navigation to a published live page so a fresh re-publish
+    // isn't hidden by the live host's 2h browser cache.
+    const bust = r.path.startsWith('/qualifications/')
+      ? `${r.path.includes('?') ? '&' : '?'}v=${Date.now()}` : '';
+    window.location.href = `${r.path}${bust}`;
+  } else {
+    document.dispatchEvent(new CustomEvent('nash:open-detail', { detail: { report: r }, bubbles: true }));
+  }
+}
+
+function combinedVerdictPill(r) {
+  if (r.status === 'draft') {
+    return '<span class="nash-overview-pill tone-none">Draft</span>';
+  }
+  if (r.status === 'generating') {
+    if (r.stalled) return '<span class="nash-overview-pill tone-cond">Interrupted</span>';
+    const label = r.updating ? 'Updating' : 'Generating';
+    return `<span class="nash-overview-pill tone-none"><span class="nash-overview-spin" aria-hidden="true"></span>${label}</span>`;
+  }
+  const v = verdictInfo(r);
+  if (r.score == null) {
+    if (!v.label) {
+      return '<span class="nash-overview-pill tone-none"><span class="nash-overview-sr">Fit score: </span>Not scored</span>';
+    }
+    return `<span class="nash-overview-pill tone-${v.tone}">${esc(v.label)}<span class="nash-overview-sr"> — Fit score: Not scored</span></span>`;
+  }
+  const text = v.label ? `${v.label} · ${r.score}/100` : `${r.score}/100`;
+  return `<span class="nash-overview-pill tone-${v.tone}" title="${esc(r.score)} out of 100 fit score">
+    <span class="nash-overview-sr">${esc(r.score)} out of 100 fit score — </span>${esc(text)}
+  </span>`;
+}
+
+function tileSolutionsLine(r) {
+  if (r.status === 'draft') {
+    if (!r.intake) return { text: 'Nothing analysed yet — click to continue', title: '' };
+    const { evidenced, total, answered } = r.intake;
+    const qa = total ? `${answered} of ${total} answered` : 'Ready to run';
+    return { text: `${evidenced.length} of 6 dimensions evidenced · ${qa}`, title: '' };
+  }
+  if (r.status === 'generating') {
+    if (r.stalled) return { text: 'Stopped before finishing — click to resume', title: '' };
+    if (r.isLocal && r.startedAt) return { text: `Started ${relativeTime(Math.floor(r.startedAt / 1000))}`, title: '' };
+    if (r.task) return { text: `${r.task} (${Math.max(0, Math.min(100, Number(r.pct) || 0))}%)`, title: '' };
+    return { text: 'Generating assessment…', title: '' };
+  }
+  const full = solutionNames(r.solutions);
+  const short = [...new Set(full.map(shortSolution))];
+  if (!short.length) return { text: 'No solutions specified', title: '' };
+  const text = short.slice(0, 3).join(' · ') + (short.length > 3 ? ` · +${short.length - 3} more` : '');
+  return { text, title: full.join(' · ') };
 }
 
 const CORE_DIMENSIONS = RUBRIC.filter((rule) => !rule.upside).map((rule) => rule.dimension);
@@ -320,7 +374,6 @@ function dimensionName(dimension) {
   return String(dimension?.dimension || dimension?.name || '').trim();
 }
 
-/* The six scored dimensions in rubric order; older reports keep their own names. */
 function cardDimensions(r) {
   const list = (Array.isArray(r.dimensions) ? r.dimensions : [])
     .filter((dimension) => dimension && typeof dimension === 'object' && dimensionName(dimension));
@@ -377,7 +430,7 @@ function dimensionBars(dimensions) {
     </li>`;
   }).join('');
   const note = dimensions.some((dimension) => dimension.isAssumed)
-    ? '<p class="nash-overview-dims-note">* Default rating: no customer evidence yet.</p>' : '';
+    ? '<p class="nash-overview-sr">Default rating: no customer evidence yet.</p>' : '';
   return `<ul class="nash-overview-dims" aria-label="Dimension ratings">${items}</ul>${note}`;
 }
 
@@ -403,113 +456,34 @@ function evidenceDots(evidenced = []) {
   return `<ul class="nash-overview-dims is-evidence" aria-label="Customer evidence by dimension">${items}</ul>`;
 }
 
-const nextStep = (label, lead = '') => `<p class="nash-overview-next"><span>${lead}</span><span class="nash-overview-cta">${label} →</span></p>`;
-
-function draftBody(r) {
-  if (!r.intake) {
-    return `<p class="nash-overview-line">Nothing analysed yet. Add the customer’s documents or describe the opportunity.</p>
-      ${nextStep('Continue')}`;
+function tileDimensionsBody(r) {
+  if (r.status === 'draft') {
+    if (!r.intake) return '<p class="nash-overview-tile-empty-dims">Add documents or describe the opportunity to score the 6 dimensions.</p>';
+    return evidenceDots(r.intake.evidenced);
   }
-  const { evidenced, total, answered } = r.intake;
-  return `<p class="nash-overview-line"><span><strong>${evidenced.length} of ${INTAKE_DIMENSIONS.length}</strong> dimensions have customer evidence</span></p>
-    ${evidenceDots(evidenced)}
-    ${nextStep('Continue', total ? `${answered} of ${total} questions answered` : 'No open questions')}`;
-}
-
-function runBody(r) {
-  if (r.stalled) {
-    return `<p class="nash-overview-line">This run stopped before it finished. Open it to pick it up again.</p>
-      ${nextStep('Resume')}`;
+  if (r.status === 'generating') {
+    if (r.stalled) return '<p class="nash-overview-tile-empty-dims">Run interrupted — click to resume scoring.</p>';
+    return skeletonBars();
   }
-  const spinner = '<span class="nash-overview-spin" aria-hidden="true"></span>';
-  if (r.isLocal) {
-    const started = r.startedAt ? `Started ${relativeTime(Math.floor(r.startedAt / 1000))}. ` : '';
-    const rest = r.updating
-      ? 'The ratings refresh when the update finishes.' : 'The six ratings appear when it finishes.';
-    return `<p class="nash-overview-line">${spinner}<span>${started}${rest}</span></p>${skeletonBars()}`;
+  if (r.score == null) {
+    return '<p class="nash-overview-tile-empty-dims">Qualitative verdict — open report for dimension review.</p>';
   }
-  const pct = Math.max(0, Math.min(100, Number(r.pct) || 0));
-  return `<p class="nash-overview-line">${spinner}<span>${esc(r.task || 'Processing')} · ${r.steps} of ${r.total} tasks</span><strong class="nash-overview-line-end">${pct}%</strong></p>
-    <div class="nash-overview-progress" role="progressbar" aria-label="Generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
-    ${skeletonBars()}`;
-}
-
-function unscoredNote(r) {
-  const scoring = r.assessmentView?.scoring || {};
-  let reason = typeof scoring.reason === 'string' ? scoring.reason.trim() : '';
-  if (!reason && scoring.status === 'incomplete') {
-    reason = 'Not every dimension has a rating, so no total was calculated.';
-  }
-  if (!reason) reason = 'The verdict is qualitative. Open the report for the reasons behind it.';
-  return `<div class="nash-overview-note">
-    <span class="nash-overview-sr">Fit score: Not scored.</span>
-    <strong aria-hidden="true">Not scored</strong>
-    <span class="nash-overview-note-text" title="${esc(reason)}">${esc(reason)}</span>
-  </div>`;
-}
-
-function cardBody(r) {
-  if (r.status === 'draft') return draftBody(r);
-  if (r.status === 'generating') return runBody(r);
-  if (r.score == null) return unscoredNote(r);
   const dimensions = cardDimensions(r);
   if (!dimensions.length) {
-    return '<p class="nash-overview-line">Dimension ratings weren’t recorded for this report.</p>';
+    return '<p class="nash-overview-tile-empty-dims">Dimension ratings weren’t recorded for this report.</p>';
   }
   return dimensionBars(dimensions);
 }
 
-function cardResult(r) {
-  if (r.status === 'draft') return '<span class="nash-overview-pill tone-none">Draft</span>';
-  if (r.status === 'generating') {
-    if (r.stalled) return '<span class="nash-overview-pill tone-cond">Interrupted</span>';
-    return `<span class="nash-overview-pill tone-none">${r.updating ? 'Updating' : 'Generating'}</span>`;
-  }
-  const verdict = verdictInfo(r);
-  const pill = verdict.label
-    ? `<span class="nash-overview-pill tone-${verdict.tone}">${esc(verdict.label)}</span>` : '';
-  if (r.score == null) return pill;
-  return `<p class="nash-overview-score tone-${verdict.tone}">
-      <span class="nash-overview-sr">${esc(r.score)} out of 100 fit score</span>
-      <strong aria-hidden="true">${esc(r.score)}</strong><small aria-hidden="true">/100</small>
-    </p>${pill}`;
-}
-
-const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
-
-/* Delete an assessment: local ones from localStorage, published ones by
-   unpublishing them from DA. Permission is enforced by canDelete (client) and
-   again server-side for published reports. */
-async function deleteReport(r) {
-  // eslint-disable-next-line no-alert, no-restricted-globals
-  if (!window.confirm(`Delete the assessment${r.company ? ` for ${r.company}` : ''}? This can’t be undone.`)) return;
-  const card = document.querySelector(`.nash-overview-card[data-id="${CSS.escape(String(r.id))}"]`);
-  try {
-    if (r.isLocal) {
-      deleteAssessment(r.localId);
-      if (r.slug) await unpublishAssessment(r.slug); // also remove any published copy
-    } else if (r.slug) {
-      await unpublishAssessment(r.slug);
-    }
-    // Persist the deletion locally so it sticks across reloads even while the
-    // published query index is still catching up (it lags a publish/unpublish).
-    if (r.key) hideFromList(r.key);
-    card?.remove();
-    document.dispatchEvent(new CustomEvent('nash:overview-remove', { detail: { id: r.id }, bubbles: true }));
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('Nash delete failed', err);
-    // eslint-disable-next-line no-alert
-    window.alert(err.message || 'Couldn’t delete the assessment.');
-  }
+function tileOwnerDate(r) {
+  const owner = r.user ? r.user.replace(/@adobe\.com$/i, '') : '';
+  return [owner, r.time].filter(Boolean).join(' · ');
 }
 
 function buildCard(r) {
   const card = document.createElement('div');
-  const pillar = solutionPillar(r.solutions);
   const live = r.status === 'generating' && !r.stalled;
   card.className = `nash-overview-card${live ? ' generating' : ''}`;
-  card.style.setProperty('--overview-card-accent', pillar.color);
   card.setAttribute('role', 'listitem');
   card.dataset.id = r.id;
   card.dataset.status = r.status;
@@ -518,19 +492,22 @@ function buildCard(r) {
   const bookmarked = isBookmarked(r.key);
   const allowDelete = canDelete(r.user);
   if (bookmarked) card.classList.add('is-bookmarked');
-  const meta = [r.user, r.time].filter(Boolean).join(' · ');
+  const sols = tileSolutionsLine(r);
+  const meta = tileOwnerDate(r);
 
   card.innerHTML = `
-    <div class="nash-overview-card-head">
-      <div class="nash-overview-card-id">
+    <div class="nash-overview-tile-head">
+      <div class="nash-overview-tile-top">
         <h2 class="nash-overview-company${r.company ? '' : ' is-missing'}">${r.company ? esc(r.company) : 'Company not set'}<span class="nash-overview-star" role="img" aria-label="Bookmarked"${bookmarked ? '' : ' hidden'}>${STAR}</span></h2>
-        ${scopeLine(r)}
+        ${combinedVerdictPill(r)}
       </div>
-      <div class="nash-overview-result">${cardResult(r)}</div>
+      <p class="nash-overview-tile-solutions" title="${esc(sols.title || sols.text)}">${esc(sols.text)}</p>
     </div>
-    <div class="nash-overview-card-body">${cardBody(r)}</div>
-    <div class="nash-overview-card-footer">
-      <span class="nash-overview-footer-meta" title="${esc(meta)}">${esc(meta)}</span>
+    <div class="nash-overview-card-body">
+      ${tileDimensionsBody(r)}
+    </div>
+    <div class="nash-overview-tile-foot">
+      <span class="nash-overview-tile-meta">${esc(meta || '—')}</span>
       <div class="nash-overview-menuwrap">
         <button class="nash-overview-menu-btn" aria-label="More options for ${esc(r.company || 'this assessment')}" type="button" aria-haspopup="true" aria-expanded="false">
           <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -549,7 +526,6 @@ function buildCard(r) {
   menuBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = menu.hidden;
-    // Close any other open card menus first.
     document.querySelectorAll('.nash-overview-cardmenu').forEach((m) => { m.hidden = true; });
     menu.hidden = !open;
     menuBtn.setAttribute('aria-expanded', String(open));
@@ -570,70 +546,294 @@ function buildCard(r) {
 
   card.addEventListener('click', (e) => {
     if (e.target.closest('.nash-overview-menuwrap')) return;
-    if (r.path) {
-      // Cache-bust navigation to a published live page so a fresh re-publish
-      // isn't hidden by the live host's 2h browser cache.
-      const bust = r.path.startsWith('/qualifications/')
-        ? `${r.path.includes('?') ? '&' : '?'}v=${Date.now()}` : '';
-      window.location.href = `${r.path}${bust}`;
-    } else {
-      document.dispatchEvent(new CustomEvent('nash:open-detail', { detail: { report: r }, bubbles: true }));
-    }
+    openReport(r);
   });
 
   return card;
+}
+
+function assessmentRowLabel(r, idx) {
+  const name = (r.assessmentName || '').trim();
+  const opp = (r.company || '').trim();
+  if (name && name.toLowerCase() !== opp.toLowerCase()) return name;
+  const sols = [...new Set(solutionNames(r.solutions).map(shortSolution))];
+  if (sols.length) return sols.slice(0, 2).join(' · ') + (sols.length > 2 ? ` +${sols.length - 2}` : '');
+  return `Assessment ${idx + 1}`;
+}
+
+function openGroupPicker(group) {
+  document.querySelector('.nash-overview-picker-backdrop')?.remove();
+  const lead = group[0];
+  const backdrop = document.createElement('div');
+  backdrop.className = 'nash-overview-picker-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-label', `Assessments for ${lead.company}`);
+
+  const itemsHtml = group.map((r, idx) => {
+    const label = assessmentRowLabel(r, idx);
+    const sols = tileSolutionsLine(r);
+    const meta = tileOwnerDate(r);
+    return `
+      <button type="button" class="nash-overview-picker-item" data-report-idx="${idx}">
+        <span class="nash-overview-picker-main">
+          <span class="nash-overview-picker-name">${esc(label)}</span>
+          <span class="nash-overview-picker-sub" title="${esc(sols.title || sols.text)}">${esc(sols.text)}</span>
+          ${meta ? `<span class="nash-overview-picker-meta">${esc(meta)}</span>` : ''}
+        </span>
+        <span class="nash-overview-picker-right">
+          ${combinedVerdictPill(r)}
+        </span>
+      </button>
+    `;
+  }).join('');
+
+  backdrop.innerHTML = `
+    <div class="nash-overview-picker">
+      <div class="nash-overview-picker-head">
+        <div>
+          <h3 class="nash-overview-picker-title">${esc(lead.company)}</h3>
+          <p class="nash-overview-picker-count">${group.length} assessments — choose one to open</p>
+        </div>
+        <button type="button" class="nash-overview-picker-close" aria-label="Close">×</button>
+      </div>
+      <div class="nash-overview-picker-list">${itemsHtml}</div>
+    </div>
+  `;
+
+  function onKey(e) {
+    if (e.key === 'Escape') {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+  }
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  document.addEventListener('keydown', onKey);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop || e.target.closest('.nash-overview-picker-close')) {
+      close();
+      return;
+    }
+    const item = e.target.closest('.nash-overview-picker-item');
+    if (item) {
+      const target = group[Number(item.dataset.reportIdx)];
+      close();
+      if (target) openReport(target);
+    }
+  });
+  document.body.append(backdrop);
+}
+
+function buildOpportunityCard(group) {
+  const lead = group[0];
+  const card = document.createElement('div');
+  const live = group.some((r) => r.status === 'generating' && !r.stalled);
+  card.className = `nash-overview-card nash-overview-card--group${live ? ' generating' : ''}`;
+  card.setAttribute('role', 'listitem');
+  card.dataset.id = lead.id;
+  card.dataset.status = lead.status;
+  card.dataset.company = (lead.company || '').toLowerCase();
+  const anyBookmarked = group.some((r) => isBookmarked(r.key));
+  if (anyBookmarked) card.classList.add('is-bookmarked');
+
+  const allFull = [...new Set(group.flatMap((r) => solutionNames(r.solutions)))];
+  const allShort = [...new Set(allFull.map(shortSolution))];
+  const solsText = allShort.length
+    ? allShort.slice(0, 3).join(' · ') + (allShort.length > 3 ? ` · +${allShort.length - 3} more` : '')
+    : 'Multiple assessments';
+  const owners = [...new Set(group.map((r) => (r.user || '').replace(/@adobe\.com$/i, '')).filter(Boolean))];
+  const meta = [owners.slice(0, 2).join(', '), lead.time].filter(Boolean).join(' · ');
+
+  const previewRows = group.slice(0, 3).map((r, idx) => {
+    const v = verdictInfo(r);
+    const label = assessmentRowLabel(r, idx);
+    let badge = 'Draft';
+    let tone = 'none';
+    if (r.status === 'generating') {
+      badge = r.stalled ? 'Interrupted' : 'Generating';
+      tone = r.stalled ? 'cond' : 'none';
+    } else if (r.status === 'done') {
+      tone = v.tone;
+      badge = r.score != null ? `${r.score}/100` : (v.label || 'Not scored');
+    }
+    return `<div class="nash-overview-group-preview-row">
+      <span class="nash-overview-group-preview-name">${esc(label)}</span>
+      <span class="nash-overview-group-preview-score tone-${tone}">${esc(badge)}</span>
+    </div>`;
+  }).join('');
+
+  card.innerHTML = `
+    <div class="nash-overview-tile-head">
+      <div class="nash-overview-tile-top">
+        <h2 class="nash-overview-company">${esc(lead.company)}<span class="nash-overview-star" role="img" aria-label="Bookmarked"${anyBookmarked ? '' : ' hidden'}>${STAR}</span></h2>
+        <span class="nash-overview-group-count">${group.length} assessments</span>
+      </div>
+      <p class="nash-overview-tile-solutions" title="${esc(allFull.join(' · ') || solsText)}">${esc(solsText)}</p>
+    </div>
+    <div class="nash-overview-card-body">
+      <div class="nash-overview-group-preview">${previewRows}</div>
+    </div>
+    <div class="nash-overview-tile-foot">
+      <span class="nash-overview-tile-meta">${esc(meta || '—')}</span>
+      <span class="nash-overview-tile-cta" aria-hidden="true">View all →</span>
+    </div>
+  `;
+
+  card.addEventListener('click', () => openGroupPicker(group));
+
+  return card;
+}
+
+function groupByOpportunity(reports) {
+  const groups = [];
+  const byOpp = new Map();
+  reports.forEach((r) => {
+    const key = (r.company || '').trim().toLowerCase();
+    if (!key) {
+      groups.push([r]);
+      return;
+    }
+    if (!byOpp.has(key)) {
+      const bucket = [r];
+      byOpp.set(key, bucket);
+      groups.push(bucket);
+    } else {
+      byOpp.get(key).push(r);
+    }
+  });
+  return groups;
 }
 
 function renderCards(block, reports) {
   const grid = block.querySelector('.nash-overview-grid');
   if (!grid) return;
   grid.innerHTML = '';
-  reports.forEach((r) => grid.appendChild(buildCard(r)));
+  groupByOpportunity(reports).forEach((group) => {
+    grid.appendChild(group.length > 1 ? buildOpportunityCard(group) : buildCard(group[0]));
+  });
 }
 
-/* Clean, borderless table for the list view. */
-function tableRow(r) {
-  let scoreCell;
+function rowScoreCell(r) {
   if (r.status === 'draft') {
-    scoreCell = '<span class="nash-overview-t-muted">Draft</span>';
-  } else if (r.status === 'generating') {
-    const label = r.stalled ? 'Interrupted' : `Generating${r.pct ? ` ${r.pct}%` : ''}`;
-    scoreCell = `<span class="nash-overview-t-gen">${label}</span>`;
-  } else if (r.score == null) {
-    scoreCell = '<span class="nash-overview__unscored-label" aria-label="Fit score: Not scored">Not scored</span>';
-  } else {
-    scoreCell = `<span class="nash-overview-t-score" style="color:${scoreColor(r.score)}">${r.score}</span><span class="nash-overview-t-of"> / 100</span>`;
+    return '<span class="nash-overview-t-muted">Draft</span>';
   }
+  if (r.status === 'generating') {
+    const label = r.stalled ? 'Interrupted' : `Generating${r.pct ? ` ${r.pct}%` : ''}`;
+    return `<span class="nash-overview-t-gen">${label}</span>`;
+  }
+  if (r.score == null) {
+    return '<span class="nash-overview__unscored-label" aria-label="Fit score: Not scored">Not scored</span>';
+  }
+  return `<span class="nash-overview-t-score" style="color:${scoreColor(r.score)}">${r.score}</span><span class="nash-overview-t-of">/100</span>`;
+}
+
+function rowVerdictCell(r) {
   const v = verdictInfo(r);
-  const verdictCell = r.status !== 'done' || !v.label
-    ? '<span class="nash-overview-t-muted">—</span>'
-    : `<span class="nash-overview-verdict" style="${v.style}">${esc(v.label)}</span>`;
-  const solutions = [...new Set(solutionNames(r.solutions).map(shortSolution))].join(', ');
+  if (r.status !== 'done' || !v.label) return '<span class="nash-overview-t-muted">—</span>';
+  return `<span class="nash-overview-pill tone-${v.tone}">${esc(v.label)}</span>`;
+}
+
+function rowTeamBadge(r) {
+  const teamKey = opportunityTeamKey(r);
+  const team = getTeamFor(teamKey, r.user);
+  const shared = isSharedWithUser(teamKey, getUserInfo()?.email);
+  if (shared) return '<span class="nash-overview-t-badge">Shared</span>';
+  if (team.members.length) return `<span class="nash-overview-t-badge">Team +${team.members.length}</span>`;
+  return '';
+}
+
+function singleTableRow(r) {
+  const solutions = [...new Set(solutionNames(r.solutions).map(shortSolution))].join(' · ');
+  const bookmarked = isBookmarked(r.key);
+  const subName = r.assessmentName && r.assessmentName.toLowerCase() !== (r.company || '').toLowerCase()
+    ? `<span class="nash-overview-t-sub"> · ${esc(r.assessmentName)}</span>`
+    : '';
   return `<tr class="nash-overview-trow" data-id="${esc(r.id)}" data-status="${esc(r.status)}" data-scoring-status="${esc(r.scoringstatus || (r.score == null ? 'not-calibrated' : 'scored'))}" data-company="${esc(r.company.toLowerCase())}"${r.path ? ` data-path="${esc(r.path)}"` : ''}>
-    <td class="nash-overview-t-name">${r.company ? esc(r.company) : '<span class="nash-overview-t-muted">Company not set</span>'}</td>
-    <td>${esc(r.assessmentName || r.company)}</td>
-    <td>${scoreCell}</td>
-    <td>${verdictCell}</td>
-    <td class="nash-overview-t-muted">${esc(solutions || '—')}</td>
-    <td class="nash-overview-t-muted">${esc(r.user || '')}</td>
+    <td class="nash-overview-t-name">
+      <span class="nash-overview-t-title">${r.company ? esc(r.company) : '<span class="nash-overview-t-muted">Company not set</span>'}</span>${subName}
+      ${bookmarked ? `<span class="nash-overview-t-star" aria-label="Bookmarked">${STAR}</span>` : ''}
+      ${rowTeamBadge(r)}
+    </td>
+    <td class="nash-overview-t-sols" title="${esc(solutions)}">${esc(solutions || '—')}</td>
+    <td class="nash-overview-t-scorecell">${rowScoreCell(r)}</td>
+    <td>${rowVerdictCell(r)}</td>
+    <td class="nash-overview-t-muted nash-overview-t-owner">${esc(r.user || '')}</td>
     <td class="nash-overview-t-muted nash-overview-t-time">${esc(r.time || '')}</td>
   </tr>`;
+}
+
+function groupTableRows(group, groupIdx) {
+  const lead = group[0];
+  const owners = [...new Set(group.map((r) => r.user).filter(Boolean))];
+  const parentRow = `<tr class="nash-overview-trow nash-overview-trow--group is-expanded" data-group-idx="${groupIdx}" data-company="${esc(lead.company.toLowerCase())}" aria-expanded="true">
+    <td class="nash-overview-t-name" colspan="2">
+      <span class="nash-overview-t-chev" aria-hidden="true">▾</span>
+      <span class="nash-overview-t-title">${esc(lead.company)}</span>
+      <span class="nash-overview-group-count">${group.length} assessments</span>
+      ${rowTeamBadge(lead)}
+    </td>
+    <td class="nash-overview-t-scorecell"></td>
+    <td></td>
+    <td class="nash-overview-t-muted nash-overview-t-owner">${esc(owners.slice(0, 2).join(', '))}</td>
+    <td class="nash-overview-t-muted nash-overview-t-time">${esc(lead.time || '')}</td>
+  </tr>`;
+
+  const childRows = group.map((r, idx) => {
+    const label = assessmentRowLabel(r, idx);
+    const sols = [...new Set(solutionNames(r.solutions).map(shortSolution))].join(' · ');
+    return `<tr class="nash-overview-trow nash-overview-trow--child" data-parent-group="${groupIdx}" data-id="${esc(r.id)}" data-status="${esc(r.status)}" data-scoring-status="${esc(r.scoringstatus || (r.score == null ? 'not-calibrated' : 'scored'))}" data-company="${esc(r.company.toLowerCase())}"${r.path ? ` data-path="${esc(r.path)}"` : ''}>
+      <td class="nash-overview-t-childname">
+        <span class="nash-overview-t-branch" aria-hidden="true"></span>
+        <span>${esc(label)}</span>
+      </td>
+      <td class="nash-overview-t-sols" title="${esc(sols)}">${esc(sols || '—')}</td>
+      <td class="nash-overview-t-scorecell">${rowScoreCell(r)}</td>
+      <td>${rowVerdictCell(r)}</td>
+      <td class="nash-overview-t-muted nash-overview-t-owner">${esc(r.user || '')}</td>
+      <td class="nash-overview-t-muted nash-overview-t-time">${esc(r.time || '')}</td>
+    </tr>`;
+  }).join('');
+
+  return parentRow + childRows;
 }
 
 function renderTable(block, reports) {
   const wrap = block.querySelector('.nash-overview-listwrap');
   if (!wrap) return;
+  const groups = groupByOpportunity(reports);
+  const bodyHtml = groups.map((group, idx) => (
+    group.length > 1 ? groupTableRows(group, idx) : singleTableRow(group[0])
+  )).join('');
+
   wrap.innerHTML = `<table class="nash-overview-table">
     <thead><tr>
-      <th>Opportunity</th><th>Assessment</th><th>Fit score</th><th>Verdict</th><th>Solutions</th><th>Owner</th><th>Updated</th>
+      <th>Opportunity</th><th>Solutions</th><th>Score</th><th>Verdict</th><th>Owner</th><th>Updated</th>
     </tr></thead>
-    <tbody>${reports.map(tableRow).join('')}</tbody>
+    <tbody>${bodyHtml}</tbody>
   </table>`;
-  wrap.querySelectorAll('.nash-overview-trow').forEach((row) => {
+
+  wrap.querySelectorAll('.nash-overview-trow--group').forEach((row) => {
+    row.addEventListener('click', () => {
+      const idx = row.dataset.groupIdx;
+      const expanded = row.getAttribute('aria-expanded') === 'true';
+      const next = !expanded;
+      row.setAttribute('aria-expanded', String(next));
+      row.classList.toggle('is-expanded', next);
+      const chev = row.querySelector('.nash-overview-t-chev');
+      if (chev) chev.textContent = next ? '▾' : '▸';
+      wrap.querySelectorAll(`.nash-overview-trow--child[data-parent-group="${idx}"]`).forEach((child) => {
+        child.hidden = !next;
+      });
+    });
+  });
+
+  wrap.querySelectorAll('.nash-overview-trow:not(.nash-overview-trow--group)').forEach((row) => {
     row.addEventListener('click', () => {
       const report = reports.find((r) => String(r.id) === row.dataset.id);
-      if (row.dataset.path) window.location.href = row.dataset.path;
-      else if (report) document.dispatchEvent(new CustomEvent('nash:open-detail', { detail: { report }, bubbles: true }));
+      if (report) openReport(report);
     });
   });
 }
@@ -694,6 +894,7 @@ function statsStrip(s) {
 }
 
 export default async function decorate(block) {
+  loadTeamState();
   let reports = [];
   let usingMock = false;
   try {

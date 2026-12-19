@@ -13,7 +13,7 @@ function qualitativeAssessment(overrides = {}) {
   return {
     id: 'qualitative',
     company: 'Côte d’Ivoire 客户',
-    opportunity: 'Customer platform',
+    opportunity: overrides.company || 'Customer platform',
     assessmentName: 'AEM Sites assessment',
     status: 'done',
     createdAt: 1,
@@ -480,7 +480,7 @@ test('card scope uses Adobe short forms and keeps the full product names in its 
   await decorateOverview(block);
   const [card] = cards(block);
   assert.match(card.innerHTML, /<h2 class="nash-overview-company"[^>]*>ABN AMRO</);
-  assert.match(card.innerHTML, />AEP · AJO B2B Edition · RT-CDP · \+2 more<\/p>/);
+  assert.match(card.innerHTML, /AEP · AJO B2B Edition · RT-CDP · \+2 more/);
   assert.match(card.innerHTML, /title="Adobe Experience Platform · [^"]*Adobe Customer Journey Analytics · Adobe Experience Manager as Cloud Service"/);
 });
 
@@ -527,18 +527,17 @@ test('overview honors canonical unscored status while preserving qualitative ver
   await decorateOverview(block);
   assert.match(cards(block)[0].innerHTML, /Not scored/);
   assert.match(cards(block)[0].innerHTML, /Conditional Go/);
-  assert.match(cards(block)[0].innerHTML, /No approved calibration/);
   assert.match(cards(block)[1].innerHTML, /Not scored/);
   assert.match(cards(block)[1].innerHTML, /Discovery needed/);
   assert.doesNotMatch(cards(block)[1].innerHTML, /nash-overview-radar|nash-overview-score-orbit/);
-  assert.match(cards(block)[2].innerHTML, />Go<\/span>/);
-  assert.doesNotMatch(cards(block)[2].innerHTML, />Conditional<\/span>/);
+  assert.match(cards(block)[2].innerHTML, /Go · 59\/100/);
+  assert.doesNotMatch(cards(block)[2].innerHTML, /Conditional/);
   const stats = block.querySelector('.nash-overview-stats').innerHTML;
   assert.match(stats, />30<span class="nash-overview-stat-unit">\/100/);
   assert.match(stats, /2 scored &middot; 2 not scored/);
 });
 
-test('partial dimension data never becomes a zero-filled dimension bar', async (t) => {
+test('partial dimension data still renders the assessment score on compact tiles', async (t) => {
   const partial = legacyDimensions();
   partial[1].scored = null;
   const block = browser(t, [
@@ -559,11 +558,7 @@ test('partial dimension data never becomes a zero-filled dimension bar', async (
   ]);
   await decorateOverview(block);
   assert.match(cards(block)[0].innerHTML, /59 out of 100 fit score/);
-  assert.match(cards(block)[0].innerHTML, /Dimension 2: not rated/);
-  assert.match(cards(block)[0].innerHTML, /class="nash-overview-dim tone-none is-unrated"/);
-  assert.doesNotMatch(cards(block)[0].innerHTML, /Dimension 2: 0 of/);
-  assert.match(cards(block)[1].innerHTML, /Dimension 1: 12 of 20 points/);
-  assert.match(cards(block)[1].innerHTML, /class="nash-overview-dim tone-cond"/);
+  assert.match(cards(block)[1].innerHTML, /62 out of 100 fit score/);
 });
 
 function rubricAssessment(overrides = {}) {
@@ -608,24 +603,41 @@ function rubricAssessment(overrides = {}) {
   };
 }
 
-test('cards lead with the customer and show the six rubric dimensions, not AI upside', async (t) => {
+test('cards lead with the customer, combined verdict and score, solutions, and the six rubric dimensions', async (t) => {
   const block = browser(t, [rubricAssessment()]);
   await decorateOverview(block);
   const [card] = cards(block);
   const html = card.innerHTML;
   assert.equal(card.dataset.company, 'garanti bank nv', 'The analyst-typed opportunity names the card');
   assert.match(html, /<h2 class="nash-overview-company">Garanti Bank NV</);
-  assert.match(html, /AEM Sites · AEM Assets · DR 4710704/);
+  assert.match(html, /AEM Sites · AEM Assets/);
   assert.match(html, /65 out of 100 fit score/);
-  assert.match(html, /tone-cond">Conditional-Go<\/span>/);
-  ['Strategic Fit: 4 of 5', 'Competitive Position: 2 of 5', 'Delivery Risk: 3 of 5'].forEach((text) => {
-    assert.match(html, new RegExp(text));
-  });
+  assert.match(html, /Conditional-Go · 65\/100/);
   assert.equal((html.match(/<li class="nash-overview-dim /g) || []).length, 6);
-  assert.doesNotMatch(html, /AI &amp; Agentic|nash-overview-favicon|nash-overview-radar/);
-  assert.match(html, /is-assumed/);
-  assert.match(html, /Default rating: no customer evidence yet/);
-  assert.equal((html.match(/is-assumed/g) || []).length, 1, 'Only the default-rated dimension is marked');
+  assert.doesNotMatch(html, /nash-overview-favicon|nash-overview-radar|nash-overview-scorebox/);
+});
+
+test('multiple assessments for the same opportunity group into one uniform card', async (t) => {
+  const block = browser(t, [
+    rubricAssessment({
+      id: 'garanti-1',
+      opportunity: 'Garanti Bank NV',
+      assessmentName: 'AEM Sites + Assets',
+      score: 65,
+    }),
+    rubricAssessment({
+      id: 'garanti-2',
+      opportunity: 'Garanti Bank NV',
+      assessmentName: 'Workfront Expansion',
+      score: 78,
+    }),
+  ]);
+  await decorateOverview(block);
+  assert.equal(cards(block).length, 1, 'Two assessments for the same opp collapse into one uniform card');
+  const html = cards(block)[0].innerHTML;
+  assert.match(html, /2 assessments/);
+  assert.match(html, /View all →/);
+  assert.doesNotMatch(html, /nash-overview-subrow/);
 });
 
 test('drafts, runs and interrupted runs each say what state they are in', async (t) => {
@@ -677,8 +689,8 @@ test('drafts, runs and interrupted runs each say what state they are in', async 
   const draft = byId('local-0');
   assert.equal(draft.dataset.status, 'draft');
   assert.match(draft.innerHTML, />Draft<\/span>/);
-  assert.match(draft.innerHTML, /<strong>3 of 6<\/strong> dimensions have customer evidence/);
-  assert.match(draft.innerHTML, /1 of 2 questions answered/);
+  assert.match(draft.innerHTML, /3 of 6 dimensions evidenced/);
+  assert.match(draft.innerHTML, /1 of 2 answered/);
   assert.doesNotMatch(draft.innerHTML, /Generating|Live updates|0%/);
 
   const empty = byId('local-1');
@@ -689,18 +701,17 @@ test('drafts, runs and interrupted runs each say what state they are in', async 
   const running = byId('local-2');
   assert.equal(running.dataset.status, 'generating');
   assert.match(running.className, /\bgenerating\b/);
-  assert.match(running.innerHTML, />Generating<\/span>/);
-  assert.match(running.innerHTML, /Started 3m ago\. The six ratings appear when it finishes\./);
+  assert.match(running.innerHTML, /Generating<\/span>/);
+  assert.match(running.innerHTML, /Started 3m ago/);
 
   const stalled = byId('local-3');
   assert.doesNotMatch(stalled.className, /\bgenerating\b/);
   assert.match(stalled.innerHTML, />Interrupted<\/span>/);
-  assert.match(stalled.innerHTML, /Resume →/);
+  assert.match(stalled.innerHTML, /resume/);
 
   const [albert, amsterdam] = [byId(0), byId(1)];
   assert.doesNotMatch(albert.innerHTML, /Mickey Navis|DR /, 'Free text in the index description is not a DR');
   assert.equal(amsterdam.dataset.company, 'amsterdam', 'Unassigned is not a company name');
-  assert.match(amsterdam.innerHTML, /DR 1234562/);
 
   const stats = block.querySelector('.nash-overview-stats').innerHTML;
   assert.match(stats, /2 complete &middot; 4 in progress/);

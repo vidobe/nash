@@ -9076,7 +9076,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   --ed-risk: #c93326;
   --ed-risk-soft: rgb(201 51 38 / 10%);
   --ed-sans: var(--sans, 'Adobe Clean', system-ui, -apple-system, sans-serif);
-  --ed-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', menlo, monospace;
+  --ed-mono: var(--ed-sans);
 
   height: 100dvh;
   padding: 0;
@@ -9427,9 +9427,9 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-hero__standfirst {
-  margin: 20px 0 0;
-  font-size: 17px;
-  line-height: 1.68;
+  margin: 18px 0 0;
+  font-size: 15.5px;
+  line-height: 1.65;
   color: var(--ed-ink-2);
   max-width: 72ch;
 }
@@ -9446,9 +9446,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-meta-cell__label {
-  font-family: var(--ed-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-4);
   margin-bottom: 4px;
@@ -9486,28 +9487,29 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-section__kicker {
-  font-family: var(--ed-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-4);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .nash-session .nash-ed-section__title {
   margin: 0 0 14px;
   font-family: var(--ed-sans);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.24;
+  letter-spacing: -0.018em;
+  line-height: 1.25;
   color: var(--ed-ink);
 }
 
 .nash-session .nash-ed-prose p {
-  margin: 0 0 20px;
-  font-size: 15px;
-  line-height: 1.72;
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  line-height: 1.65;
   color: var(--ed-ink-2);
 }
 
@@ -9528,9 +9530,9 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-callout__label {
-  font-family: var(--ed-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-accent);
   margin-bottom: 5px;
@@ -9544,8 +9546,8 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 .nash-session .nash-ed-callout p {
   margin: 0;
   color: var(--ed-ink);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.65;
 }
 
 /* Unboxed 7-row score ledger */
@@ -9739,9 +9741,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-subhead {
-  font-family: var(--ed-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-4);
   margin: 0 0 12px;
@@ -9784,9 +9787,9 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-inline-meta {
-  font-family: var(--ed-mono);
-  font-size: 12px;
-  color: var(--ed-ink-4);
+  font-family: var(--ed-sans);
+  font-size: 13.5px;
+  color: var(--ed-ink-3);
 }
 
 @media (width <= 720px) {
@@ -9833,29 +9836,30 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-sol-row__name {
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--ed-ink);
 }
 
 .nash-session .nash-ed-sol-row__role {
-  font-family: var(--ed-mono);
-  font-size: 10.5px;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--ed-ink-3);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .nash-session .nash-ed-sol-row__body {
-  font-size: 14px;
-  line-height: 1.56;
+  font-size: 14.5px;
+  line-height: 1.65;
   color: var(--ed-ink-2);
 }
 
 .nash-session .nash-ed-sol-row__deps {
   margin-top: 8px;
-  font-family: var(--ed-mono);
-  font-size: 11px;
+  font-family: var(--ed-sans);
+  font-size: 12.5px;
   color: var(--ed-ink-4);
 }
 
@@ -9891,7 +9895,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-disclosure__title {
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--ed-ink);
   transition: color 0.14s ease;
@@ -9949,7 +9953,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   gap: 12px;
   padding: 11px 0;
   border-top: 1px dashed var(--ed-rule);
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.65;
   color: var(--ed-ink-2);
 }
@@ -9968,17 +9972,17 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   width: 100%;
   border-collapse: collapse;
   font-family: var(--ed-sans);
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .nash-session .nash-ed-table th {
   text-align: left;
   padding: 10px 24px 10px 0;
   border-bottom: 1px solid var(--ed-rule-strong);
-  font-family: var(--ed-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-family: var(--ed-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-4);
 }
@@ -11195,7 +11199,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   padding-right: 24px;
 }
 
-/* Hide top-bar Share when editorial right rail is visible; show when Fluffy chat opens or on narrow viewports */
+/* Hide top-bar Share when editorial right rail is visible; show when Fluffy opens or on narrow viewports */
 .nash-session .nash-session-assess-head--editorial .nash-session-share {
   display: none;
 }
@@ -11208,6 +11212,81 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   .nash-session .nash-session-assess-head--editorial .nash-session-share {
     display: inline-flex;
   }
+}
+
+/* Compact top-bar Team avatar stack (always visible) */
+.nash-session .nash-session-head-team-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.nash-session .nash-team-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 2px 10px 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ed-ink-2, var(--ink-70, #4a4d55));
+  font-family: var(--ed-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.nash-session .nash-team-trigger:hover {
+  background: var(--ed-surface-2, rgb(0 0 0 / 4%));
+  border-color: var(--ed-rule-strong, var(--border, #e5e6ea));
+  color: var(--ed-ink, var(--ink, #111318));
+}
+
+.nash-session .nash-team-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.nash-session .nash-team-stack__avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #272b36;
+  color: #fff;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 2px var(--ed-bg, var(--white, #fff));
+}
+
+.nash-session .nash-team-stack__avatar + .nash-team-stack__avatar {
+  margin-left: -6px;
+}
+
+.nash-session .nash-team-stack__avatar.is-owner {
+  background: #eb1000;
+}
+
+.nash-session .nash-team-stack__avatar.is-more {
+  background: var(--ed-surface-2, #e8e9ec);
+  color: var(--ed-ink-2, #4a4d55);
+  font-size: 9px;
+}
+
+/* Read-only mode for added colleagues (view & share only — Fluffy is creator-only) */
+.nash-session.nash-session--readonly .nash-session-workspace__toggle,
+.nash-session.nash-session--readonly .nash-session-workspace__chat,
+.nash-session.nash-session--readonly .nash-session-workspace__divider,
+.nash-session.nash-session--readonly .nash-session-head-rerun {
+  display: none;
+}
+
+.nash-session.nash-session--readonly .nash-session-assess-head--editorial {
+  padding-right: 24px;
 }
 
 /* ── Scoped assessment patch card in Fluffy chat ──────────── */
@@ -11317,6 +11396,343 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   font-size: 13px;
   line-height: 1.5;
   color: var(--ed-ink-2, inherit);
+}
+
+/* ── Opportunity Team modal (Okta colleagues) ─────────────── */
+.nash-team-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(10 12 16 / 54%);
+  backdrop-filter: blur(4px);
+}
+
+.nash-team-modal {
+  width: 100%;
+  max-width: 520px;
+  padding: 24px 26px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e5e6ea);
+  background: var(--white, #fff);
+  color: var(--ink, #111318);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 26%);
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+}
+
+html[data-theme='dark'] .nash-team-modal {
+  background: #14171d;
+  color: #f3f4f6;
+  border-color: rgb(255 255 255 / 12%);
+}
+
+.nash-team-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nash-team-modal__kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: #eb1000;
+}
+
+.nash-team-modal__title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.nash-team-modal__close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.nash-team-modal__close:hover {
+  opacity: 1;
+}
+
+.nash-team-modal__intro {
+  margin: 10px 0 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-70, #4a4d55);
+}
+
+html[data-theme='dark'] .nash-team-modal__intro {
+  color: #a6abb6;
+}
+
+.nash-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.nash-team-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface, #f8f8fa);
+}
+
+html[data-theme='dark'] .nash-team-row {
+  background: rgb(255 255 255 / 4%);
+}
+
+.nash-team-avatar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #eb1000;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.nash-team-row:not(.nash-team-row--owner) .nash-team-avatar {
+  background: #272b36;
+}
+
+.nash-team-row__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nash-team-row__info strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-team-row__info span {
+  font-size: 11.5px;
+  color: var(--ink-40, #7c808b);
+}
+
+.nash-team-role {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgb(0 0 0 / 6%);
+}
+
+html[data-theme='dark'] .nash-team-role {
+  background: rgb(255 255 255 / 9%);
+}
+
+.nash-team-role--owner {
+  background: rgb(235 16 0 / 12%);
+  color: #eb1000;
+}
+
+.nash-team-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.45;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.nash-team-remove:hover {
+  opacity: 1;
+  color: #eb1000;
+}
+
+.nash-team-empty {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-40, #7c808b);
+}
+
+.nash-team-form {
+  margin-top: 18px;
+}
+
+.nash-team-form__fields {
+  display: flex;
+  gap: 8px;
+}
+
+.nash-team-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border, #d8dae0);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 13.5px;
+}
+
+.nash-team-select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border, #d8dae0);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+}
+
+html[data-theme='dark'] .nash-team-input,
+html[data-theme='dark'] .nash-team-select {
+  border-color: rgb(255 255 255 / 16%);
+}
+
+.nash-team-add {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #eb1000;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nash-team-add:hover {
+  opacity: 0.92;
+}
+
+.nash-team-suggestions {
+  margin-top: 12px;
+}
+
+.nash-team-suggestions__label {
+  margin-bottom: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-40, #7c808b);
+}
+
+.nash-team-suggestions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 112px;
+  overflow-y: auto;
+}
+
+.nash-team-suggestion {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border, #e5e6ea);
+  border-radius: 999px;
+  background: var(--surface, #f8f8fa);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.nash-team-suggestion:hover {
+  border-color: #eb1000;
+  background: rgb(235 16 0 / 6%);
+}
+
+html[data-theme='dark'] .nash-team-suggestion {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 4%);
+}
+
+.nash-team-suggestion__name {
+  font-weight: 500;
+}
+
+.nash-team-suggestion__email {
+  font-size: 11px;
+  color: var(--ink-40, #7c808b);
+}
+
+.nash-team-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.nash-team-status--err {
+  color: #eb1000;
+}
+
+.nash-team-status--ok {
+  color: #16a34a;
+}
+
+.nash-team-modal__foot {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border, #e5e6ea);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+html[data-theme='dark'] .nash-team-modal__foot {
+  border-top-color: rgb(255 255 255 / 10%);
+}
+
+.nash-team-copy-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--border, #d8dae0);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+html[data-theme='dark'] .nash-team-copy-btn {
+  border-color: rgb(255 255 255 / 16%);
+}
+
+.nash-team-copy-btn:hover {
+  border-color: #eb1000;
+  color: #eb1000;
+}
+
+.nash-team-foot-note {
+  font-size: 11.5px;
+  color: var(--ink-40, #7c808b);
 }
 
 .nash-session .nash-rerun-card__cancel {

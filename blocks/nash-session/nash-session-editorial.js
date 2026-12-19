@@ -842,7 +842,6 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
 
   const scoreLabel = score === null ? 'Qualitative' : `${score}/100`;
   const fitLabel = score === null ? 'QUALITATIVE' : `${score}/100 FIT`;
-  const showPublish = !assessment.published && !assessment.publishedUrl;
 
   const panelsHtml = tabs.map((tab, idx) => {
     const entry = panels[tab.id];
@@ -898,8 +897,7 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
             <div class="nash-ed-rail__heading">SHARE</div>
             <div class="nash-ed-rail__share-links">
               <button type="button" data-ed-share="link">Copy URL</button>
-              <button type="button" data-ed-share="brief">Exec brief</button>
-              ${showPublish ? '<button type="button" data-ed-share="da">Publish to DA</button>' : ''}
+              <button type="button" data-ed-share="brief">Copy solution rationale</button>
               <button type="button" data-ed-share="markdown">Copy markdown</button>
             </div>
           </div>
@@ -917,6 +915,7 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
 export function wireEditorialReport(block, {
   signal,
   onShareAction = () => {},
+  onTeamAction = () => {},
   onTabChange = () => {},
 } = {}) {
   const report = block?.querySelector('.nash-ed-report');
@@ -1148,6 +1147,11 @@ export function wireEditorialReport(block, {
     const shareBtn = event.target.closest('[data-ed-share]');
     if (shareBtn) {
       onShareAction(shareBtn.dataset.edShare, showToast);
+      return;
+    }
+    const teamBtn = event.target.closest('[data-ed-team]');
+    if (teamBtn) {
+      onTeamAction();
     }
   }, { signal });
 

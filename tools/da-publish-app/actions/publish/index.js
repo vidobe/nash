@@ -67,7 +67,9 @@ async function validateUser(auth, params) {
   const res = await fetch(`${params.OKTA_ISSUER}/v1/userinfo`, { headers: { Authorization: auth } });
   if (!res.ok) return null;
   const info = await res.json();
-  return info.email || info.preferred_username || info.sub || 'unknown';
+  const email = info.email || info.preferred_username || info.sub || 'unknown';
+  const name = info.name || [info.given_name, info.family_name].filter(Boolean).join(' ') || '';
+  return { email, name };
 }
 
 // Fallback document shell if the client sends only a legacy bodyHtml payload.
@@ -90,8 +92,10 @@ async function main(params) {
   if (method !== 'post') return reply(405, { error: 'Method not allowed' });
 
   try {
-    const user = await validateUser(headers.authorization, params);
-    if (!user) return reply(401, { error: 'Unauthorized — sign in to Nash first.' });
+    const identity = await validateUser(headers.authorization, params);
+    if (!identity) return reply(401, { error: 'Unauthorized — sign in to Nash first.' });
+    const user = identity.email;
+    const userName = identity.name || '';
 
     // Activity tracking. A single private summary doc (activity/summary.json) holds
     // per-user login/assessment counts. `activity:'log'` increments; `activity:'read'`
@@ -121,6 +125,7 @@ async function main(params) {
       u[field] = (u[field] || 0) + 1;
       u.lastSeen = now;
       u.email = user;
+      if (userName) u.name = userName;
       summary.users[key] = u;
       summary.updatedAt = now;
       const fd = new FormData();
@@ -128,6 +133,74 @@ async function main(params) {
       const w = await fetch(summaryUrl, { method: 'PUT', headers: daHdr, body: fd });
       if (!w.ok) return reply(502, { error: `Activity write failed (${w.status})`, detail: await w.text() });
       return reply(200, { ok: true });
+    }
+
+    // Opportunity team rosters + Okta-verified Nash colleague directory.
+    // Stored privately in DA at team/memberships.json (never published to .aem.live).
+    // Creators (and admin) can update members; added colleagues get view + share access.
+    if (params.team === 'read' || params.team === 'update') {
+      const token = await serviceToken(params);
+      const daHdr = { Authorization: `Bearer ${token}` };
+      const teamUrl = `https://admin.da.live/source/${params.ORG}/${params.REPO}/team/memberships.json`;
+      const summaryUrl = `https://admin.da.live/source/${params.ORG}/${params.REPO}/activity/summary.json`;
+      const loadJson = async (url, fallback) => {
+        const r = await fetch(url, { headers: daHdr });
+        if (!r.ok) return fallback;
+        try { return await r.json(); } catch { return fallback; }
+      };
+
+      const store = await loadJson(teamUrl, { teams: {} });
+      store.teams = store.teams && typeof store.teams === 'object' ? store.teams : {};
+
+      if (params.team === 'read') {
+        const summary = await loadJson(summaryUrl, { users: {} });
+        const directory = Object.values(summary.users || {})
+          .filter((u) => u && u.email && /@adobe\.com$/i.test(u.email))
+          .map((u) => ({
+            email: String(u.email).toLowerCase(),
+            name: String(u.name || '').trim(),
+            lastSeen: u.lastSeen || null,
+            active: true,
+          }))
+          .sort((a, b) => a.email.localeCompare(b.email));
+        return reply(200, { ok: true, teams: store.teams, directory });
+      }
+
+      const teamSlug = String(params.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);
+      if (!teamSlug) return reply(400, { error: 'Missing or invalid opportunity slug.' });
+
+      const caller = user.toLowerCase();
+      const adminEmail = (params.ADMIN_EMAIL || 'vgabriel@adobe.com').toLowerCase();
+      const existing = store.teams[teamSlug];
+      const owner = (existing?.owner || params.owner || caller).toLowerCase();
+
+      if (caller !== adminEmail && existing?.owner && existing.owner.toLowerCase() !== caller) {
+        return reply(403, { error: 'Only the opportunity creator can manage its team.' });
+      }
+
+      const validRoles = ['AE', 'SC', 'Specialist', 'Reviewer'];
+      const seen = new Set();
+      const members = (Array.isArray(params.members) ? params.members : [])
+        .map((m) => ({
+          email: String(m?.email || '').trim().toLowerCase(),
+          role: validRoles.find((r) => r.toLowerCase() === String(m?.role || '').trim().toLowerCase()) || 'AE',
+          addedAt: m?.addedAt || new Date().toISOString(),
+        }))
+        .filter((m) => {
+          if (!/^[a-z0-9._%+-]+@adobe\.com$/.test(m.email) || m.email === owner || seen.has(m.email)) {
+            return false;
+          }
+          seen.add(m.email);
+          return true;
+        });
+
+      store.teams[teamSlug] = { owner, members, updatedAt: new Date().toISOString() };
+      store.updatedAt = new Date().toISOString();
+      const fd = new FormData();
+      fd.append('data', new Blob([JSON.stringify(store)], { type: 'application/json' }), 'memberships.json');
+      const w = await fetch(teamUrl, { method: 'PUT', headers: daHdr, body: fd });
+      if (!w.ok) return reply(502, { error: `Team write failed (${w.status})`, detail: await w.text() });
+      return reply(200, { ok: true, team: store.teams[teamSlug] });
     }
 
     const slug = String(params.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);

@@ -1,12 +1,28 @@
 /* nash-overview block */
 
 .nash-overview {
+  --mono: var(--sans, adobe-clean, system-ui, sans-serif);
+  --ov-card-bg: #fff;
+  --ov-card-border: rgb(20 20 19 / 10%);
+  --ov-card-border-hover: rgb(20 20 19 / 22%);
+  --ov-card-shadow: 0 1px 2px rgb(20 20 19 / 4%);
+  --ov-card-shadow-hover: 0 4px 14px rgb(20 20 19 / 7%);
+
   display: flex;
   flex: 1;
   flex-direction: column;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+html[data-theme="dark"] .nash-overview {
+  --ov-card-bg: #1f1e1b;
+  --ov-card-border: rgb(250 249 245 / 11%);
+  --ov-card-border-hover: rgb(250 249 245 / 24%);
+  --ov-card-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+  --ov-card-shadow-hover: 0 6px 18px rgb(0 0 0 / 38%);
 }
 
 /* ── Notification banner ─────────────────────────────── */
@@ -354,7 +370,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
-  gap: 18px;
+  gap: 14px;
 }
 
 /* Grid ⇄ list-table toggle */
@@ -370,7 +386,7 @@
   display: block;
 }
 
-/* ── List table (editorial hairline) ─────────────────────── */
+/* ── Grouped Editorial List (Claude editorial hairlines) ─── */
 .nash-overview .nash-overview-table {
   width: 100%;
   border-collapse: collapse;
@@ -380,89 +396,311 @@
 .nash-overview .nash-overview-table th {
   text-align: left;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--border, rgb(20 20 19 / 11%));
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--border, rgb(20 20 19 / 14%));
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-40, #6b6963);
+  white-space: nowrap;
 }
 
 .nash-overview .nash-overview-table td {
-  padding: 13px 14px;
-  border-bottom: 1px solid var(--border, rgb(20 20 19 / 11%));
-  font-size: 13.5px;
+  padding: 14px;
+  border-bottom: 1px solid var(--border, rgb(20 20 19 / 9%));
+  font-size: 14px;
   color: var(--ink, #141413);
   vertical-align: middle;
 }
 
 .nash-overview .nash-overview-trow {
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: background 0.14s ease;
 }
 
 .nash-overview .nash-overview-trow:hover {
-  background: var(--surface, #f4f2ea);
+  background: color-mix(in srgb, var(--surface, #f4f2ea) 85%, transparent);
+}
+
+.nash-overview .nash-overview-trow--group {
+  background: transparent;
+}
+
+.nash-overview .nash-overview-trow--group td {
+  padding-top: 16px;
+  padding-bottom: 10px;
+  border-bottom-color: transparent;
+}
+
+.nash-overview .nash-overview-trow--child {
+  background: transparent;
+}
+
+.nash-overview .nash-overview-trow--child td {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border-bottom-color: color-mix(in srgb, var(--border, rgb(20 20 19 / 9%)) 65%, transparent);
+}
+
+.nash-overview .nash-overview-trow--group:not(.is-expanded) td {
+  padding-bottom: 14px;
+  border-bottom-color: var(--border, rgb(20 20 19 / 9%));
+}
+
+.nash-overview .nash-overview-trow--child:hover {
+  background: color-mix(in srgb, var(--surface, #f4f2ea) 85%, transparent);
+}
+
+.nash-overview .nash-overview-trow--child[hidden] {
+  display: none;
 }
 
 .nash-overview .nash-overview-t-name {
+  font-size: 14.5px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-t-title {
+  vertical-align: middle;
+}
+
+.nash-overview .nash-overview-t-sub {
+  font-weight: 400;
+  color: var(--ink-40, #6b6963);
+  vertical-align: middle;
+}
+
+.nash-overview .nash-overview-t-chev {
+  display: inline-block;
+  width: 14px;
+  margin-right: 4px;
+  color: var(--ink-40, #6b6963);
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.nash-overview .nash-overview-t-star {
+  display: inline-flex;
+  margin-left: 5px;
+  color: var(--amber, #b45309);
+  vertical-align: middle;
+}
+
+.nash-overview .nash-overview-t-star svg {
+  width: 12px;
+  height: 12px;
+}
+
+.nash-overview .nash-overview-t-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--border, rgb(20 20 19 / 12%));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-70, #4b4a45);
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.nash-overview .nash-overview-t-childname {
+  padding-left: 30px !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink, #141413);
+}
+
+.nash-overview .nash-overview-t-branch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-left: 1px solid var(--border, rgb(20 20 19 / 22%));
+  border-bottom: 1px solid var(--border, rgb(20 20 19 / 22%));
+  border-bottom-left-radius: 2px;
+  vertical-align: 2px;
+}
+
+.nash-overview .nash-overview-t-sols {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--ink-70, #4b4a45);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-t-scorecell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .nash-overview .nash-overview-t-score {
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .nash-overview .nash-overview-t-of,
 .nash-overview .nash-overview-t-muted {
   color: var(--ink-40, #6b6963);
+  font-size: 12.5px;
+}
+
+.nash-overview .nash-overview-t-owner {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nash-overview .nash-overview__unscored-label {
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-70, #4b4a45);
 }
 
 .nash-overview .nash-overview-t-time {
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 11.5px;
+  font-size: 12.5px;
   white-space: nowrap;
 }
 
 .nash-overview .nash-overview-t-gen {
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--amber, #b45309);
 }
 
-/* ── Card ────────────────────────────────────────────── */
+/* ── Uniform Editorial Card ──────────────────────────── */
 
 .nash-overview .nash-overview-card {
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 248px;
+  min-height: 118px;
   flex-direction: column;
-  overflow: hidden;
-  padding: 18px 20px 14px;
-  border: 1px solid var(--border, rgb(20 20 19 / 11%));
-  border-radius: 4px;
-  background: var(--surface, #f4f2ea);
-  box-shadow: none;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: visible;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--ov-card-border);
+  border-radius: 14px;
+  background: var(--ov-card-bg);
+  box-shadow: var(--ov-card-shadow);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.nash-overview .nash-overview-tile-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nash-overview .nash-overview-tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.nash-overview .nash-overview-tile-empty-dims {
+  margin: 0;
+  color: var(--ink-40, #6b6963);
+  font: 400 12px/1.45 var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview .nash-overview-group-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nash-overview .nash-overview-group-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 400 12px/1.35 var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview .nash-overview-group-preview-name {
+  overflow: hidden;
+  color: var(--ink-70, #4b4a45);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-group-preview-score {
+  flex: none;
+  color: var(--tone, var(--ink-70, #4b4a45));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.nash-overview .nash-overview-tile-solutions {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink-70, #4b4a45);
+  font: 400 13px/1.4 var(--sans, adobe-clean, system-ui, sans-serif);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.nash-overview .nash-overview-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.nash-overview .nash-overview-tile-meta {
+  overflow: hidden;
+  color: var(--ink-40, #6b6963);
+  font: 400 12px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-tile-cta {
+  flex: none;
+  color: var(--ink-70, #4b4a45);
+  font: 500 12px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+  transition: color 0.12s ease;
+}
+
+.nash-overview .nash-overview-card:hover .nash-overview-tile-cta {
+  color: var(--red, #dc3b2b);
+}
+
+.nash-overview .nash-overview-menuwrap {
+  position: relative;
+}
+
+.nash-overview .nash-overview-card .nash-overview-menuwrap {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.nash-overview .nash-overview-card:hover .nash-overview-menuwrap,
+.nash-overview .nash-overview-card:focus-within .nash-overview-menuwrap {
+  opacity: 1;
 }
 
 .nash-overview .nash-overview-card:hover {
-  border-color: color-mix(in srgb, var(--ink, #141413) 26%, transparent);
+  border-color: var(--ov-card-border-hover);
+  box-shadow: var(--ov-card-shadow-hover);
 }
 
 .nash-overview .nash-overview-card.generating {
-  background: var(--surface, #f4f2ea);
+  background: var(--ov-card-bg);
 }
 
 .nash-overview .nash-overview-card.generating::before {
@@ -500,12 +738,12 @@
   overflow: hidden;
   margin: 0;
   color: var(--ink, #141413);
-  font: 600 18.5px/1.2 var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  font: 600 15px/1.22 var(--sans, 'Adobe Clean', system-ui, sans-serif);
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
   text-wrap: balance;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .nash-overview .nash-overview-company.is-missing {
@@ -516,18 +754,18 @@
 .nash-overview .nash-overview-scope {
   display: -webkit-box;
   overflow: hidden;
-  margin: 6px 0 0;
+  margin: 3px 0 0;
   color: var(--ink-40, #6b6963);
-  font: 400 11.5px/1.4 var(--mono, 'IBM Plex Mono', monospace);
+  font: 400 10.5px/1.35 var(--mono, 'IBM Plex Mono', monospace);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .nash-overview .nash-overview-result {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 4px;
 }
 
 .nash-overview .tone-go {
@@ -553,7 +791,7 @@
 .nash-overview .nash-overview-score {
   margin: 0;
   color: var(--tone);
-  font: 500 24px/1 var(--mono, 'IBM Plex Mono', monospace);
+  font: 500 19px/1 var(--mono, 'IBM Plex Mono', monospace);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -562,7 +800,7 @@
 .nash-overview .nash-overview-score small {
   margin-left: 1px;
   color: var(--ink-40, #6b6963);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -570,14 +808,15 @@
 .nash-overview .nash-overview-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--tone) 26%, transparent);
-  border-radius: 3px;
+  flex: none;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+  border-radius: 999px;
   background: var(--tone-lt);
   color: var(--tone);
-  font: 500 10px/1.1 var(--mono, 'IBM Plex Mono', monospace);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 500 11.5px/1.25 var(--sans, adobe-clean, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -585,16 +824,17 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  justify-content: center;
   container: nash-overview-card / inline-size;
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 9%));
 }
 
 .nash-overview .nash-overview-dims {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 18px;
+  gap: 6px 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -605,13 +845,13 @@
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .nash-overview .nash-overview-dim-name {
   overflow: hidden;
   color: var(--ink-70, #4b4a45);
-  font: 400 11px/1.2 var(--mono, 'IBM Plex Mono', monospace);
+  font: 500 11px/1.2 var(--sans, adobe-clean, system-ui, sans-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -627,9 +867,9 @@
 }
 
 .nash-overview .nash-overview-dim-bar i {
-  width: 9px;
-  height: 5px;
-  border-radius: 1px;
+  width: 7px;
+  height: 4px;
+  border-radius: 1.5px;
   background: var(--ink-15, rgb(20 20 19 / 11%));
 }
 
@@ -641,13 +881,77 @@
   opacity: 0.45;
 }
 
-/* Names need ~74px beside a 62px bar; narrower cards put the bar under the name. */
-@container nash-overview-card (width < 310px) {
+@container nash-overview-card (width < 205px) {
   .nash-overview .nash-overview-dims:not(.is-evidence) .nash-overview-dim {
     flex-direction: column;
     align-items: flex-start;
-    gap: 5px;
+    gap: 3px;
   }
+}
+
+/* ── Grouped multi-assessment opportunity card ───────── */
+
+.nash-overview .nash-overview-group-count {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--border, rgb(20 20 19 / 14%));
+  border-radius: 6px;
+  background: var(--ink-08, rgb(20 20 19 / 5%));
+  color: var(--ink-70, #4b4a45);
+  font: 500 11px/1.25 var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-subrows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgb(20 20 19 / 10%));
+}
+
+.nash-overview .nash-overview-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border, rgb(20 20 19 / 8%));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface, #f4f2ea) 55%, transparent);
+  color: var(--ink, #141413);
+  font: 500 12.5px/1.3 var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.nash-overview .nash-overview-subrow:hover {
+  border-color: color-mix(in srgb, var(--ink, #141413) 24%, transparent);
+}
+
+.nash-overview .nash-overview-subrow-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-subrow-meta {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+}
+
+.nash-overview .nash-overview-subrow-score {
+  color: var(--tone);
+  font: 600 11.5px/1 var(--mono, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .nash-overview .nash-overview-dims-note {
@@ -804,9 +1108,9 @@
 .nash-overview .nash-overview-card-footer {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: auto;
-  padding-top: 14px;
+  padding-top: 9px;
 }
 
 .nash-overview .nash-overview-footer-meta {
@@ -814,18 +1118,18 @@
   flex: 1;
   overflow: hidden;
   color: var(--ink-40, #6b6963);
-  font: 400 11px/1.3 var(--mono, 'IBM Plex Mono', monospace);
+  font: 400 10px/1.3 var(--mono, 'IBM Plex Mono', monospace);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (width <= 1200px) {
+@media (width <= 1160px) {
   .nash-overview .nash-overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (width <= 900px) {
+@media (width <= 720px) {
   .nash-overview .nash-overview-grid {
     grid-template-columns: 1fr;
   }
@@ -869,10 +1173,6 @@
 .nash-overview .nash-overview-menu-btn:hover {
   background: var(--ink-08, #f4f4f6);
   color: var(--ink, #111318);
-}
-
-.nash-overview .nash-overview-menuwrap {
-  position: relative;
 }
 
 .nash-overview .nash-overview-cardmenu {
@@ -1015,3 +1315,184 @@
 .nash-overview .nash-overview-page-btn:hover:not(:disabled) {
   background: var(--surface, #f8f8fa);
 }
+
+/* ── Multi-assessment Opportunity Picker Dialog ──────── */
+
+.nash-overview-picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(20 20 19 / 42%);
+  backdrop-filter: blur(2px);
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview-picker {
+  width: 100%;
+  max-width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border, rgb(20 20 19 / 12%));
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 48px rgb(20 20 19 / 20%);
+}
+
+html[data-theme="dark"] .nash-overview-picker {
+  background: #1f1e1b;
+  border-color: rgb(250 249 245 / 14%);
+  box-shadow: 0 24px 56px rgb(0 0 0 / 55%);
+}
+
+.nash-overview-picker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border, rgb(20 20 19 / 10%));
+}
+
+.nash-overview-picker-title {
+  margin: 0;
+  color: var(--ink, #141413);
+  font: 600 17px/1.25 var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview-picker-count {
+  margin: 4px 0 0;
+  color: var(--ink-40, #6b6963);
+  font: 400 13px/1.35 var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview-picker-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-40, #6b6963);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nash-overview-picker-close:hover {
+  background: var(--surface, #f4f2ea);
+  color: var(--ink, #141413);
+}
+
+.nash-overview-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 14px 16px 18px;
+}
+
+.nash-overview-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border, rgb(20 20 19 / 10%));
+  border-radius: 12px;
+  background: var(--background-color, #faf9f5);
+  color: var(--ink, #141413);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.nash-overview-picker-item:hover {
+  border-color: var(--red, #dc3b2b);
+  background: var(--surface, #f4f2ea);
+}
+
+html[data-theme="dark"] .nash-overview-picker-item {
+  background: #141413;
+  border-color: rgb(250 249 245 / 10%);
+}
+
+html[data-theme="dark"] .nash-overview-picker-item:hover {
+  background: #272522;
+}
+
+.nash-overview-picker-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nash-overview-picker-name {
+  overflow: hidden;
+  color: var(--ink, #141413);
+  font: 600 14px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview-picker-sub {
+  overflow: hidden;
+  color: var(--ink-70, #4b4a45);
+  font: 400 12.5px/1.35 var(--sans, adobe-clean, system-ui, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nash-overview-picker-meta {
+  color: var(--ink-40, #6b6963);
+  font: 400 11.5px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+}
+
+.nash-overview-picker-right {
+  flex: none;
+}
+
+.nash-overview-picker .nash-overview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--tone, #4b4a45) 22%, transparent);
+  border-radius: 999px;
+  background: var(--tone-lt, rgb(20 20 19 / 5%));
+  color: var(--tone, #4b4a45);
+  font: 500 11.5px/1.25 var(--sans, adobe-clean, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nash-overview-picker .tone-go {
+  --tone: var(--green, #1c7c48);
+  --tone-lt: var(--green-lt, rgb(28 124 72 / 10%));
+}
+
+.nash-overview-picker .tone-cond {
+  --tone: var(--amber, #b45309);
+  --tone-lt: var(--amber-lt, rgb(180 83 9 / 11%));
+}
+
+.nash-overview-picker .tone-nogo {
+  --tone: var(--red, #dc3b2b);
+  --tone-lt: var(--red-lt, rgb(220 59 43 / 10%));
+}
+
+.nash-overview-picker .tone-none {
+  --tone: var(--ink-70, #4b4a45);
+  --tone-lt: var(--ink-08, rgb(20 20 19 / 5%));
+}
+

@@ -6,9 +6,14 @@ import {
 import { getUserInfo, logout } from '../../scripts/nash-auth.js';
 import { assessmentTitle, slugify } from '../../scripts/da-doc.js';
 import { unpublishAssessment } from '../../scripts/da-publish.js';
-import { canDelete } from '../../scripts/nash-perms.js';
+import { canDelete, canEdit } from '../../scripts/nash-perms.js';
 import { submitFeedback } from '../../scripts/da-feedback.js';
 import { logActivity } from '../../scripts/nash-activity.js';
+import { copyText } from '../../scripts/nash-share.js';
+import {
+  getTeamFor, isSharedWithUser, loadTeamState, opportunityTeamKey,
+} from '../../scripts/nash-team.js';
+import { openTeamModal } from '../nash-session/nash-session-team.js';
 
 const NAV = [
   {
@@ -152,6 +157,45 @@ function buildAssessItems(reports) {
   return [...local, ...pub].filter((it) => !isHidden(it.href));
 }
 
+function buildSharedItems(reports) {
+  const currentUser = (getUserInfo()?.email || '').toLowerCase();
+  if (!currentUser) return [];
+  const seen = new Set();
+  const shared = [];
+
+  [...reports].forEach((r) => {
+    if (!cleanTitle(r.title)) return;
+    if ((r.user || '').toLowerCase() === currentUser) return;
+    const slug = (r.path || '').split('/').pop();
+    const opportunity = r.opportunity || cleanTitle(r.title);
+    const key = opportunityTeamKey({ slug, opportunity, title: cleanTitle(r.title) });
+    if (!isSharedWithUser(key, currentUser)) return;
+    const href = r.path || '#';
+    if (seen.has(href)) return;
+    seen.add(href);
+    const team = getTeamFor(key, r.user || '');
+    const member = team.members.find((m) => (m.email || '').toLowerCase() === currentUser);
+    shared.push({
+      name: assessmentTitle({
+        assessmentName: r.assessmentname || r.requestname,
+        company: cleanTitle(r.title),
+        solutionNames: r.solutionnames || '',
+      }),
+      opportunity,
+      href,
+      key: href,
+      status: r.status,
+      date: Number(r.lastModified || 0),
+      id: href || slug,
+      slug,
+      user: r.user || '',
+      role: member?.role || '',
+    });
+  });
+
+  return shared.sort((a, b) => b.date - a.date);
+}
+
 function storedOpportunities() {
   try {
     const value = JSON.parse(localStorage.getItem(OPPORTUNITIES_KEY) || '[]');
@@ -252,21 +296,44 @@ function assessmentsHtml(reports) {
       </div>
       <div class="nash-sidebar-opportunity-assessments">
         ${assessments.length ? assessments.map((item) => `
-          <div class="nash-sidebar-recent-item">
-            <a class="nash-sidebar-recent ${statusClass(item.status)}${isCurrentAssessment(item.href) ? ' active' : ''}" href="${esc(item.href)}" title="${esc(item.name)}"${isCurrentAssessment(item.href) ? ' aria-current="page"' : ''}><span class="nash-sidebar-recent-branch" aria-hidden="true">└</span><span class="nash-sidebar-recent-name">${esc(item.name)}</span></a>
-            ${canDelete(item.user) && (item.isLocal || item.slug) ? `<button class="nash-sidebar-recent-del" type="button"
-              data-delete-assessment="${esc(item.id)}"
-              data-assessment-key="${esc(item.key)}"
-              data-assessment-name="${esc(item.name)}"
-              data-local-id="${item.isLocal ? esc(item.id) : ''}"
-              data-published-slug="${esc(item.slug)}"
-              aria-label="Delete assessment ${esc(item.name)}"
-              title="Delete assessment">${ICONS.trash}</button>` : ''}
+          <div class="nash-sidebar-recent-item"
+            data-assessment-id="${esc(item.id)}"
+            data-assessment-key="${esc(item.key)}"
+            data-assessment-name="${esc(item.name)}"
+            data-opportunity-name="${esc(name)}"
+            data-local-id="${item.isLocal ? esc(item.id) : ''}"
+            data-published-slug="${esc(item.slug)}"
+            data-owner="${esc(item.user || '')}"
+            data-can-delete="${canDelete(item.user) && (item.isLocal || item.slug) ? 'true' : 'false'}">
+            <a class="nash-sidebar-recent ${statusClass(item.status)}${isCurrentAssessment(item.href) ? ' active' : ''}" href="${esc(item.href)}" title="${esc(item.name)} (Right-click for options)"${isCurrentAssessment(item.href) ? ' aria-current="page"' : ''}><span class="nash-sidebar-recent-branch" aria-hidden="true">└</span><span class="nash-sidebar-recent-name">${esc(item.name)}</span></a>
           </div>
         `).join('') : '<span class="nash-sidebar-opportunity-empty">No assessments yet</span>'}
       </div>
     </div>`;
   }).join('');
+
+  const shared = buildSharedItems(reports);
+  const sharedHtml = `
+    <div class="nash-sidebar-section nash-sidebar-shared">
+      <div class="nash-sidebar-assess-head">
+        <span class="nash-sidebar-label">Shared with me</span>
+        ${shared.length ? `<span class="nash-sidebar-shared-count">${shared.length}</span>` : ''}
+      </div>
+      ${shared.length ? `<div class="nash-sidebar-shared-list">${shared.map((item) => `
+        <div class="nash-sidebar-recent-item"
+          data-assessment-id="${esc(item.id)}"
+          data-assessment-key="${esc(item.key)}"
+          data-assessment-name="${esc(item.name)}"
+          data-opportunity-name="${esc(item.opportunity)}"
+          data-local-id=""
+          data-published-slug="${esc(item.slug)}"
+          data-owner="${esc(item.user || '')}"
+          data-can-delete="false">
+          <a class="nash-sidebar-recent ${statusClass(item.status)}${isCurrentAssessment(item.href) ? ' active' : ''}" href="${esc(item.href)}" title="${esc(item.name)} · Shared by ${esc(item.user || 'colleague')} (Right-click for options)"${isCurrentAssessment(item.href) ? ' aria-current="page"' : ''}><span class="nash-sidebar-recent-name">${esc(item.name)}</span>${item.role ? `<span class="nash-sidebar-shared-role">${esc(item.role)}</span>` : ''}</a>
+        </div>
+      `).join('')}</div>` : '<p class="nash-sidebar-opportunity-none">Deals colleagues share with you appear here.</p>'}
+    </div>
+  `;
 
   return `
     <div class="nash-sidebar-section nash-sidebar-opportunities">
@@ -280,6 +347,7 @@ function assessmentsHtml(reports) {
       <input class="nash-sidebar-opportunity-filter" type="search" placeholder="Find opportunities…" aria-label="Find opportunities" hidden/>
       <div class="nash-sidebar-opportunity-list">${rows || '<p class="nash-sidebar-opportunity-none">Create your first opportunity.</p>'}</div>
     </div>
+    ${sharedHtml}
   `;
 }
 
@@ -578,7 +646,9 @@ export default async function decorate(block) {
     saveExpandedOpportunities(block);
   };
   refreshAssess();
+  loadTeamState();
   document.addEventListener('nash:assessments-changed', refreshAssess);
+  document.addEventListener('nash:team-changed', refreshAssess);
 
   const opportunityDialog = block.querySelector('.nash-sidebar-opportunity-dialog');
   const opportunityForm = block.querySelector('.nash-sidebar-opportunity-form');
@@ -634,6 +704,113 @@ export default async function decorate(block) {
   if (onAssessment && matched?.view === 'session') matched = null;
   setActive(block, matched?.view || '');
 
+  async function deleteSidebarAssessment(itemEl) {
+    const name = itemEl.dataset.assessmentName || 'this assessment';
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(`Delete "${name}"? This can’t be undone.`)) return;
+    const deletingCurrent = Boolean(itemEl.querySelector('.nash-sidebar-recent.active'));
+    try {
+      const {
+        publishedSlug: slug,
+        localId,
+        assessmentKey: key,
+      } = itemEl.dataset;
+      if (slug) await unpublishAssessment(slug);
+      if (localId) deleteAssessment(localId);
+      if (key) hideFromList(key);
+      if (deletingCurrent) {
+        window.location.href = '/';
+        return;
+      }
+      refreshAssess();
+      document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('Nash assessment delete failed', err);
+      // eslint-disable-next-line no-alert
+      window.alert(err.message || 'Couldn’t delete the assessment.');
+    }
+  }
+
+  function closeContextMenu() {
+    document.querySelector('.nash-sidebar-ctx-menu')?.remove();
+  }
+
+  function openAssessmentContextMenu(itemEl, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeContextMenu();
+
+    const link = itemEl.querySelector('.nash-sidebar-recent');
+    const href = link?.href || window.location.href;
+    const owner = itemEl.dataset.owner || '';
+    const allowDelete = itemEl.dataset.canDelete === 'true';
+    const allowEdit = canEdit(owner);
+    const slug = itemEl.dataset.publishedSlug || '';
+    const name = itemEl.dataset.assessmentName || 'Assessment';
+    const opportunity = itemEl.dataset.opportunityName || name;
+
+    const menu = document.createElement('div');
+    menu.className = 'nash-sidebar-ctx-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = `
+      <button type="button" class="nash-sidebar-ctx-item" data-ctx="open" role="menuitem">Open report</button>
+      <button type="button" class="nash-sidebar-ctx-item" data-ctx="team" role="menuitem">${allowEdit ? 'Manage team' : 'View team'}</button>
+      <button type="button" class="nash-sidebar-ctx-item" data-ctx="copy" role="menuitem">Copy URL</button>
+      ${allowDelete ? '<div class="nash-sidebar-ctx-sep" role="separator"></div><button type="button" class="nash-sidebar-ctx-item is-danger" data-ctx="delete" role="menuitem">Delete</button>' : ''}
+    `;
+
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const x = Math.min(event.clientX, window.innerWidth - rect.width - 8);
+    const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.max(8, x)}px`;
+    menu.style.top = `${Math.max(8, y)}px`;
+
+    const cleanup = () => {
+      closeContextMenu();
+      document.removeEventListener('mousedown', onOutside, true);
+      document.removeEventListener('keydown', onKey);
+    };
+    function onOutside(e) {
+      if (!menu.contains(e.target)) cleanup();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') cleanup();
+    }
+    document.addEventListener('mousedown', onOutside, true);
+    document.addEventListener('keydown', onKey);
+
+    menu.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-ctx]');
+      if (!btn) return;
+      const action = btn.dataset.ctx;
+      cleanup();
+
+      if (action === 'open' && link) {
+        link.click();
+      } else if (action === 'team') {
+        openTeamModal({
+          slug,
+          opportunity,
+          company: name,
+          user: owner,
+        }, {
+          onCopyLink: () => copyText(href),
+        });
+      } else if (action === 'copy') {
+        await copyText(href);
+      } else if (action === 'delete') {
+        await deleteSidebarAssessment(itemEl);
+      }
+    });
+  }
+
+  block.addEventListener('contextmenu', (e) => {
+    const itemEl = e.target.closest('.nash-sidebar-recent-item');
+    if (itemEl) openAssessmentContextMenu(itemEl, e);
+  });
+
   block.addEventListener('click', async (e) => {
     const searchOpportunities = e.target.closest('.nash-sidebar-search-opportunities');
     if (searchOpportunities) {
@@ -666,42 +843,6 @@ export default async function decorate(block) {
       const expanded = opportunity?.classList.toggle('expanded');
       opportunityToggle.setAttribute('aria-expanded', String(Boolean(expanded)));
       saveExpandedOpportunities(block);
-      return;
-    }
-
-    const removeAssessment = e.target.closest('.nash-sidebar-recent-del');
-    if (removeAssessment) {
-      e.preventDefault();
-      e.stopPropagation();
-      const name = removeAssessment.dataset.assessmentName || 'this assessment';
-      // eslint-disable-next-line no-alert
-      if (!window.confirm(`Delete "${name}"? This can’t be undone.`)) return;
-      const deletingCurrent = Boolean(removeAssessment
-        .closest('.nash-sidebar-recent-item')
-        ?.querySelector('.nash-sidebar-recent.active'));
-      removeAssessment.disabled = true;
-      try {
-        const {
-          publishedSlug: slug,
-          localId,
-          assessmentKey: key,
-        } = removeAssessment.dataset;
-        if (slug) await unpublishAssessment(slug);
-        if (localId) deleteAssessment(localId);
-        if (key) hideFromList(key);
-        if (deletingCurrent) {
-          window.location.href = '/';
-          return;
-        }
-        refreshAssess();
-        document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
-      } catch (err) {
-        removeAssessment.disabled = false;
-        // eslint-disable-next-line no-console
-        console.error('Nash assessment delete failed', err);
-        // eslint-disable-next-line no-alert
-        window.alert(err.message || 'Couldn’t delete the assessment.');
-      }
       return;
     }
 
