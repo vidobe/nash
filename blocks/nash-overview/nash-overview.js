@@ -302,6 +302,7 @@ const SOLUTION_NAME_PATTERNS = [
   [/\b(?:aem|experience\s+manager)\b/i, 'aem'],
   [/\bworkfront\b/i, 'workfront'],
   [/\bframe\.?io\b/i, 'frame-io'],
+  [/\bgenstudio\b/i, 'genstudio-for-performance-marketing'],
   [/\bsubstance\s*3d\b/i, 'substance-3d'],
   [/\blearning\s+manager\b/i, 'learning-manager'],
   [/\bexpress\b/i, 'adobe-express'],

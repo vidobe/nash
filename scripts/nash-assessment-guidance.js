@@ -100,7 +100,7 @@ const FAMILY_GUIDANCE = [
     text: 'Evaluate current supported commerce APIs, storefront and integration approaches before older custom-stack defaults, using the authored product boundaries. Do not assume a storefront, transaction platform or existing ERP/order-management system must all be replaced. Trace the required checkout, catalog, identity and transaction boundaries to customer evidence and verify extension compatibility, deployment support and entitlement before recommending an approach.',
   },
   {
-    slugs: ['workfront', 'aem-assets', 'adobe-express', 'frame-io', 'firefly-services', 'firefly-creative-production', 'firefly-custom-models', 'firefly-foundry', 'firefly-graph'],
+    slugs: ['workfront', 'aem-assets', 'adobe-express', 'frame-io', 'genstudio-for-performance-marketing', 'firefly-services', 'firefly-creative-production', 'firefly-custom-models', 'firefly-foundry', 'firefly-graph'],
     title: 'Content supply chain and creative production',
     text: 'Use the authored workflow, asset and production criteria to choose supported native services and integrations before older custom orchestration. Keep work management, asset governance, creative production and distribution responsibilities explicit rather than proposing every adjacent product. Verify rights, data handling, review controls, integration availability and entitlements. AI and agentic accelerators remain optional unless their production availability, governance and requirement fit are confirmed.',
   },
