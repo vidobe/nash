@@ -151,7 +151,6 @@ html[data-theme="dark"] .nash-sidebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-right: 4px;
 }
 
 .nash-sidebar .nash-sidebar-assess-head .nash-sidebar-label {
