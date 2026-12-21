@@ -794,10 +794,125 @@ const MAX_DOC_CHARS = 120000;
  * Extracts readable text from a file in the browser so it can go straight into
  * the prompt — we never rely on FluffyJaws mounting the upload into its tool
  * runtime (PDFs were coming back "not readable in-session"). Spreadsheets/CSV via
- * SheetJS, PDFs via pdf.js, .docx via fflate (all loaded on demand). Returns ''
- * for formats we don't parse here (e.g. legacy binary .doc) — those still go to
- * the model as an input_file attachment.
+ * SheetJS, PDFs via pdf.js, .docx and .pptx via fflate (all loaded on demand).
+ * Returns '' for formats we don't parse here (e.g. legacy binary .doc/.ppt) —
+ * those still go to the model as an input_file attachment.
  */
+function decodeXmlEntities(text) {
+  return String(text || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+function extractDrawingMlText(xml) {
+  const cleaned = String(xml || '').replace(/<a:fld\b[^>]*type="slidenum"[^>]*>[\s\S]*?<\/a:fld>/gi, '');
+  const out = [];
+  const tokenRe = /<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/?>|<a:tab\b[^>]*\/?>|<\/a:p>/gi;
+  let match = tokenRe.exec(cleaned);
+  while (match) {
+    if (match[1] !== undefined) out.push(decodeXmlEntities(match[1]));
+    else if (/^<a:tab/i.test(match[0])) out.push('\t');
+    else out.push('\n');
+    match = tokenRe.exec(cleaned);
+  }
+  return out.join('')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function resolvePptxTarget(baseDir, target) {
+  const parts = `${baseDir}/${String(target || '').replace(/^\/+/, '')}`.split('/');
+  const resolved = [];
+  parts.forEach((part) => {
+    if (!part || part === '.') return;
+    if (part === '..') resolved.pop();
+    else resolved.push(part);
+  });
+  return resolved.join('/');
+}
+
+function pptxSlidePaths(zip, strFromU8) {
+  const presRaw = zip['ppt/presentation.xml'];
+  const relsRaw = zip['ppt/_rels/presentation.xml.rels'];
+  if (presRaw && relsRaw) {
+    const relMap = new Map();
+    const tagRe = /<Relationship\b([^>]*)\/?>/gi;
+    const relsXml = strFromU8(relsRaw);
+    let m = tagRe.exec(relsXml);
+    while (m) {
+      const id = m[1].match(/\bId="([^"]+)"/i)?.[1];
+      const target = m[1].match(/\bTarget="([^"]+)"/i)?.[1];
+      if (id && target) relMap.set(id, resolvePptxTarget('ppt', target));
+      m = tagRe.exec(relsXml);
+    }
+    const ordered = [];
+    const sldRe = /<p:sldId\b[^>]*\br:id="([^"]+)"[^>]*\/?>/gi;
+    const presXml = strFromU8(presRaw);
+    let s = sldRe.exec(presXml);
+    while (s) {
+      const target = relMap.get(s[1]);
+      if (target && zip[target]) ordered.push(target);
+      s = sldRe.exec(presXml);
+    }
+    if (ordered.length) return ordered;
+  }
+  return Object.keys(zip)
+    .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+    .sort((a, b) => Number(a.match(/(\d+)\.xml$/i)[1]) - Number(b.match(/(\d+)\.xml$/i)[1]));
+}
+
+export function extractPptxTextFromZip(zip, strFromU8) {
+  const slides = pptxSlidePaths(zip, strFromU8);
+  const parts = [];
+  let totalChars = 0;
+
+  for (let i = 0; i < slides.length; i += 1) {
+    const slidePath = slides[i];
+    const slideFile = slidePath.split('/').pop();
+    const slideText = extractDrawingMlText(strFromU8(zip[slidePath]));
+    const relsPath = `ppt/slides/_rels/${slideFile}.rels`;
+    const diagramTexts = [];
+    let notesText = '';
+
+    if (zip[relsPath]) {
+      const relsXml = strFromU8(zip[relsPath]);
+      const targetRe = /<Relationship\b[^>]*\bTarget="([^"]+)"[^>]*\/?>/gi;
+      let rm = targetRe.exec(relsXml);
+      while (rm) {
+        const resolved = resolvePptxTarget('ppt/slides', rm[1]);
+        if (/^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(resolved) && zip[resolved]) {
+          notesText = extractDrawingMlText(strFromU8(zip[resolved]));
+        } else if (/^ppt\/diagrams\/data\d+\.xml$/i.test(resolved) && zip[resolved]) {
+          const dt = extractDrawingMlText(strFromU8(zip[resolved]));
+          if (dt) diagramTexts.push(dt);
+        }
+        rm = targetRe.exec(relsXml);
+      }
+    }
+
+    const body = [slideText, ...diagramTexts].filter(Boolean).join('\n\n');
+    const section = [
+      body,
+      notesText ? `[Speaker Notes]\n${notesText}` : '',
+    ].filter(Boolean).join('\n\n');
+
+    if (section) {
+      const blockText = `### Slide ${i + 1}\n${section}`;
+      parts.push(blockText);
+      totalChars += blockText.length;
+      if (totalChars > MAX_DOC_CHARS) break;
+    }
+  }
+
+  return parts.join('\n\n').slice(0, MAX_DOC_CHARS);
+}
+
 export async function extractFileText(file) {
   const name = (file.name || '').toLowerCase();
   const isText = name.endsWith('.csv') || name.endsWith('.txt')
@@ -860,19 +975,26 @@ export async function extractFileText(file) {
       if (!raw) return '';
       // .docx is a ZIP; word/document.xml holds the body. Turn paragraph/line/tab
       // tags into whitespace, strip the rest, and decode entities.
-      const text = fflate.strFromU8(raw)
-        .replace(/<w:tab\b[^>]*\/?>/g, '\t')
-        .replace(/<w:br\b[^>]*\/?>/g, '\n')
-        .replace(/<\/w:p>/g, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'")
+      const text = decodeXmlEntities(
+        fflate.strFromU8(raw)
+          .replace(/<w:tab\b[^>]*\/?>/g, '\t')
+          .replace(/<w:br\b[^>]*\/?>/g, '\n')
+          .replace(/<\/w:p>/g, '\n')
+          .replace(/<[^>]+>/g, ''),
+      )
         .replace(/\n{3,}/g, '\n\n')
         .trim();
       return text.slice(0, MAX_DOC_CHARS);
+    } catch (e) {
+      return '';
+    }
+  }
+  if (name.endsWith('.pptx')) {
+    try {
+      const fflateUrl = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
+      const fflate = await import(fflateUrl);
+      const zip = fflate.unzipSync(new Uint8Array(await file.arrayBuffer()));
+      return extractPptxTextFromZip(zip, fflate.strFromU8);
     } catch (e) {
       return '';
     }
@@ -2938,7 +3060,7 @@ export function renderAssessment(block, record, autoRun = false) {
                       <button type="button" class="nash-session-action-item nash-session-rerun" role="menuitem" title="Start a full re-run with new documents and intake answers"><span class="nash-session-action-symbol" aria-hidden="true">↻</span><span class="nash-session-action-label">Re-run full assessment</span></button>
                       <p class="nash-session-action-hint">Full re-run requires uploading documents &amp; answering questions again. To improve just one part, ask Fluffy in chat.</p>
                     </div>
-                    <input class="nash-session-attach-input" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" multiple hidden/>
+                    <input class="nash-session-attach-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt" multiple hidden/>
                   </div>
                   <span class="nash-session-model">${isAuthenticated() ? '<span class="nash-session-conn-dot"></span>' : ''}FluffyJaws</span>
                   <button type="submit" class="nash-session-send" aria-label="Send" disabled>${ICONS.send}</button>

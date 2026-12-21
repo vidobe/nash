@@ -24,7 +24,7 @@ const MATERIAL_CHARS = 120000;
 const QUESTION_CONTEXT_CHARS = 60000;
 const NOTES_MIN = 200;
 const DESCRIPTION_MIN = 40;
-const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt';
+const ACCEPT = '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt';
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 const PROGRESS_MESSAGES = [
   'Reading the fine print so you do not have to…',
@@ -71,6 +71,8 @@ function fileKind(name = '') {
     pdf: 'PDF',
     docx: 'Word document',
     doc: 'Word document',
+    pptx: 'PowerPoint deck',
+    ppt: 'PowerPoint deck',
     txt: 'Text',
   }[ext] || 'Document';
 }
@@ -80,10 +82,12 @@ function fileNameFor(files) {
   return files.length === 1 ? files[0].name : `${files.length} files`;
 }
 
-/* "the two workbooks", "the document", "your description". */
+/* "the two workbooks", "the deck", "the document", "your description". */
 function materialNoun(files) {
   if (!files.length) return 'your description';
-  const noun = files.every((file) => /\.(?:xlsx?|csv)$/i.test(file.name)) ? 'workbook' : 'document';
+  let noun = 'document';
+  if (files.every((file) => /\.(?:xlsx?|csv)$/i.test(file.name))) noun = 'workbook';
+  else if (files.every((file) => /\.pptx?$/i.test(file.name))) noun = 'deck';
   if (files.length === 1) return `the ${noun}`;
   return `the ${COUNT_WORDS[files.length] || files.length} ${noun}s`;
 }
