@@ -32,6 +32,10 @@ const ASSESSMENT_POLICY = [
     text: 'AI & Agentic Fit is upside: it is rated and shown but not counted in the total. Rate the realistic value of native product AI, named product agents, Adobe Coworker and MCP for this customer\'s workflows, including value beyond literal RFI wording, without inventing buyer demand. Check availability, exact entitlement, regional scope, governance, human review and sensitive-data boundaries, and mark unavailable or unverified agents honestly. AI purchase or adoption is never a prerequisite for the core project.',
   },
   {
+    title: 'Trials, open pilots, VIP and early-access programs',
+    text: 'Trials, open pilots, VIP programs, sandboxes and early-access programs change frequently across Adobe solutions — never rely on memory or invent a program. Actively check current Adobe internal and public sources for the selected solutions and list what is actually available today (program name, product, eligibility or scope, and source). Use verified programs to de-risk the opening phase in deliveryPath and executive.nextAction, and reflect them in Commercial Viability and Delivery Risk. Keep internal-only VIP or early-access links in internal-source evidence, never in customer-shareable publicReferences. If no current program is verified for a product, state that honestly rather than guessing.',
+  },
+  {
     title: 'Build on draft answers and keep traceability',
     text: 'Answers already drafted in the customer workbook are prior work by the account team: keep them when the evidence and product knowledge support them and change them only with a stated reason. Preserve source question IDs, wording, priorities and unclassified priorities; repeated questions with distinct IDs stay distinct, without a double penalty. Procurement implications need buyer confirmation; never invent automatic disqualification. RTO/RPO, cache freshness, throughput and support terms keep their exact documented scope and measurement boundaries.',
   },
