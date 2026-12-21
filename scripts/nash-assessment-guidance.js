@@ -33,7 +33,7 @@ const ASSESSMENT_POLICY = [
   },
   {
     title: 'Trials, open pilots, VIP and early-access programs',
-    text: 'Trials, open pilots, VIP programs, sandboxes and early-access programs change frequently across Adobe solutions — never rely on memory or invent a program. Actively check current Adobe internal and public sources for the selected solutions and list what is actually available today (program name, product, eligibility or scope, and source). Use verified programs to de-risk the opening phase in deliveryPath and executive.nextAction, and reflect them in Commercial Viability and Delivery Risk. Keep internal-only VIP or early-access links in internal-source evidence, never in customer-shareable publicReferences. If no current program is verified for a product, state that honestly rather than guessing.',
+    text: 'Trials, open pilots, VIP programs, sandboxes and early-access programs change frequently across Adobe solutions — never rely on memory or invent a program. Actively check current Adobe internal and public sources for the selected solutions and list every verified program in executive.programs (program name, product, type, eligibility or scope, and source) so it appears immediately in the Summary. Also use verified programs to de-risk the opening phase in deliveryPath and executive.nextAction, and reflect them in Commercial Viability and Delivery Risk. Keep internal-only VIP or early-access links in internal-source evidence, never in customer-shareable publicReferences. If no current program is verified for a product, leave executive.programs empty rather than guessing.',
   },
   {
     title: 'Build on draft answers and keep traceability',

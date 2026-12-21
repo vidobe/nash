@@ -243,6 +243,15 @@ function renderSummaryTab(assessment, view) {
   const customerStories = publicRefs.filter(
     (item) => referenceKind(item) === 'customer-story',
   );
+  const programs = (Array.isArray(exec.programs) ? exec.programs : [])
+    .filter((item) => item && (item.name || item.product));
+  const formatProgramType = (type) => ({
+    'free-trial': 'Free trial',
+    'open-pilot': 'Open pilot',
+    'vip-program': 'VIP program',
+    'early-access': 'Early access',
+    sandbox: 'Sandbox',
+  }[String(type || '').toLowerCase()] || 'Program');
 
   const rationaleSource = exec.summary || arch.summary || '';
   const rationaleParagraphs = String(rationaleSource)
@@ -333,6 +342,29 @@ function renderSummaryTab(assessment, view) {
         </div>` : `<p class="nash-ed-lead-note">No verified Adobe customer stories were captured in this assessment run. Re-run qualification to pull relevant industry stories${publicRefs.length ? `, or view ${publicRefs.length} public reference${publicRefs.length === 1 ? '' : 's'} in Sources` : ''}.</p>`}
       </div>
 
+      <div class="nash-ed-summary-group" id="ed-programs">
+        <div class="nash-ed-subhead">Trials, open pilots &amp; VIP programs</div>
+        ${programs.length ? `<div class="nash-ed-stack-list">
+          ${programs.map((p) => {
+    const hasLink = isCustomerShareableUrl(p.source);
+    const titleHtml = hasLink
+      ? `<a class="nash-ed-link" href="${escapeHtml(p.source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name || p.product)} &nearr;</a>`
+      : escapeHtml(p.name || p.product);
+    const meta = [p.product, formatProgramType(p.type)].filter(Boolean).join(' · ');
+    return `<div class="nash-ed-stack-row">
+            <div class="nash-ed-stack-row__left">
+              <strong>${titleHtml}</strong>
+              <span>${escapeHtml(meta)}</span>
+            </div>
+            <div class="nash-ed-stack-row__right">
+              <p>${escapeHtml(p.eligibility || '')}</p>
+              ${!hasLink && p.source ? `<p class="nash-ed-lead-note nash-ed-mt-xs">Source: ${escapeHtml(p.source)}</p>` : ''}
+            </div>
+          </div>`;
+  }).join('')}
+        </div>` : '<p class="nash-ed-lead-note">No active Adobe trials, open pilots, or VIP programs were verified in this run. Check internal Adobe channels or re-run to refresh current program availability.</p>'}
+      </div>
+
       ${exec.nextAction ? `<div class="nash-ed-callout">
         <span class="nash-ed-callout__label">Next best action · ${escapeHtml(verdict)}</span>
         <p>${escapeHtml(exec.nextAction)}</p>
@@ -357,6 +389,7 @@ function renderSummaryTab(assessment, view) {
     ...(hasContext ? [{ id: 'ed-challenges', label: 'Objectives & challenges' }] : []),
     ...(mappings.length ? [{ id: 'ed-value', label: 'Adobe value', val: String(mappings.length) }] : []),
     { id: 'ed-references', label: 'Customer references', ...(customerStories.length ? { val: String(customerStories.length) } : {}) },
+    { id: 'ed-programs', label: 'Trials, pilots & VIP', ...(programs.length ? { val: String(programs.length) } : {}) },
     ...(conditions.length ? [{ id: 'ed-conditions', label: 'Conditions to clear', val: String(conditions.length) }] : []),
   ];
 

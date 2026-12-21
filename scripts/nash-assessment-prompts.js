@@ -21,6 +21,14 @@ export function assessmentContractTemplate() {
       summary: '<what the customer needs, how well Adobe fits and the most material condition>',
       conditions: ['<material condition to win or deliver>'],
       nextAction: '<single most useful next action for the account team>',
+      programs: [{
+        name: '<verified trial, open pilot, VIP, sandbox or early-access program name>',
+        product: '<Adobe product>',
+        type: '<free-trial|open-pilot|vip-program|early-access|sandbox>',
+        eligibility: '<who qualifies, scope, duration or key caveat>',
+        source: '<public https URL or internal Adobe source name>',
+        evidenceRefs: ['E1'],
+      }],
     },
     context: {
       objectives: '<semicolon-separated evidenced objectives>',
@@ -205,7 +213,7 @@ HOW TO ASSESS
 - Architecture: record the ONE baseline in solutions with a selection for every entry; a conditional entry names its trigger in dependencies. An older stack needs an entry in architecture.legacyExceptions with requirement, modernApproach, legacyApproach, reason, tradeOff and evidenceRefs. Otherwise that array is empty.
 - AI, Coworker & MCP: evaluate native product AI, named product agents, Adobe Coworker, and MCP servers/integrations across ALL selected Adobe solutions (not only AEM), and populate each useCases[].aiCoworker with how those capabilities transform the customer's day-to-day workflow (with honest availability, entitlement, and governance boundaries).
 - Customer references: actively prioritize 2-3 verified public Adobe customer stories (publicReferences with kind "customer-story") matching the customer's industry, region, or core use cases so the account team has immediate social proof.
-- Trials, open pilots, VIP & early access: actively check current Adobe internal/public sources for available free trials, open pilots, VIP programs, sandboxes, or early-access programs across ALL selected solutions. List verified programs (product, program name, scope/eligibility, evidenceRefs) in deliveryPath and Commercial Viability / Delivery Risk, and surface the strongest de-risking option in executive.nextAction where relevant. Keep internal-only VIP/early-access links in internal-source evidence (not publicReferences), and never invent a program if none is verified.
+- Trials, open pilots, VIP & early access: actively check current Adobe internal/public sources for available free trials, open pilots, VIP programs, sandboxes, or early-access programs across ALL selected solutions. Populate executive.programs with every verified current program (product, program name, type, eligibility/scope, source, evidenceRefs) so it surfaces right in the Summary, also reflect them in deliveryPath and Commercial Viability / Delivery Risk, and surface the strongest de-risking option in executive.nextAction where relevant. Keep internal-only VIP/early-access links in internal-source evidence (not publicReferences), and set executive.programs to [] if none is verified — never invent a program.
 - Use ONE verificationGates register (G1, G2, ...) with owners and measurable acceptance for the genuinely open items. Every gate ID cited anywhere, including prose and component dependencies, MUST exist in that register.
 - Do not state a total score or verdict: Nash computes both from your ratings and the requirement matrix.
 
