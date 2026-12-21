@@ -45,7 +45,7 @@ import {
 } from './nash-session-editorial.js';
 import { canEdit } from '../../scripts/nash-perms.js';
 import { loadTeamState } from '../../scripts/nash-team.js';
-import { openTeamModal } from './nash-session-team.js';
+import { openTeamModal, renderTeamHeaderHtml } from './nash-session-team.js';
 
 let previousResponseId = null;
 let current = null; // assessment being viewed in chat mode
@@ -1159,10 +1159,31 @@ function editorialHeadHtml(a) {
       ${editorialHeadTabsHtml(a)}
     </div>
     <div class="nash-session-assess-actions nash-ed-head-actions">
+      <div class="nash-session-head-team-wrap">${renderTeamHeaderHtml(a)}</div>
       ${headShareHtml(a)}
     </div>
     <div class="nash-ed-top-progress" aria-hidden="true"></div>
   `;
+}
+
+function refreshTeamTrigger(block) {
+  const wrap = block.querySelector('.nash-session-head-team-wrap');
+  if (!wrap || !current) return;
+  wrap.innerHTML = renderTeamHeaderHtml(current);
+}
+
+function wireTeamActions(block) {
+  const wrap = block.querySelector('.nash-session-head-team-wrap');
+  if (!wrap || wrap.dataset.wired === 'true') return;
+  wrap.dataset.wired = 'true';
+  const signal = renderBindings.get(block)?.signal;
+  wrap.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-ed-team]') || !current) return;
+    openTeamModal(current, {
+      onCopyLink: () => handleShareAction('link'),
+      onChange: () => refreshTeamTrigger(block),
+    });
+  }, { signal });
 }
 
 function wireEditorial(block) {
@@ -1171,6 +1192,7 @@ function wireEditorial(block) {
     if (!current) return;
     openTeamModal(current, {
       onCopyLink: () => handleShareAction('link'),
+      onChange: () => refreshTeamTrigger(block),
     });
   };
   wireEditorialReport(block, {
@@ -1181,7 +1203,7 @@ function wireEditorial(block) {
       assessmentWorkspaceFor(block)?.refresh();
     },
     onRename: (nextName, notify) => {
-      if (!current || current.published) return;
+      if (!current || current.published || !canEdit(current.user)) return;
       current.assessmentName = nextName;
       current.updatedAt = Date.now();
       persist(current);
@@ -1205,6 +1227,7 @@ function refreshHeadActions(block) {
     head.classList.add('nash-session-assess-head--editorial');
     head.innerHTML = editorialHeadHtml(current);
     wireShareActions(block);
+    wireTeamActions(block);
     renderRerunState(block);
     return;
   }
@@ -3309,6 +3332,7 @@ function refreshReportInPlace(block, a) {
 
 function mountPatchCard(block, bubble, patch, msgEntry = null) {
   const alreadyApplied = Boolean(msgEntry?.patchApplied);
+  const canApply = Boolean(current && canEdit(current.user) && !current.published);
   const card = document.createElement('div');
   card.className = `nash-patch-card${alreadyApplied ? ' is-applied' : ''}`;
   const items = patch.changes.length
@@ -3317,6 +3341,9 @@ function mountPatchCard(block, bubble, patch, msgEntry = null) {
   const reason = patch.reason
     ? `<p class="nash-patch-card__reason">${escapeHtml(patch.reason)}</p>`
     : '';
+  let statusText = '';
+  if (alreadyApplied) statusText = 'Report updated';
+  else if (!canApply) statusText = 'Creator only';
   card.innerHTML = `
     <div class="nash-patch-card__head">
       <span class="nash-patch-card__kicker">${alreadyApplied ? 'Applied · SC override' : 'Proposed update'}</span>
@@ -3325,8 +3352,8 @@ function mountPatchCard(block, bubble, patch, msgEntry = null) {
     ${items}
     ${reason}
     <div class="nash-patch-card__actions">
-      ${alreadyApplied ? '' : '<button type="button" class="nash-patch-card__apply">Apply to report</button>'}
-      <span class="nash-patch-card__status" aria-live="polite">${alreadyApplied ? 'Report updated' : ''}</span>
+      ${alreadyApplied || !canApply ? '' : '<button type="button" class="nash-patch-card__apply">Apply to report</button>'}
+      <span class="nash-patch-card__status" aria-live="polite">${statusText}</span>
     </div>
   `;
   bubble.appendChild(card);
@@ -3338,7 +3365,7 @@ function mountPatchCard(block, bubble, patch, msgEntry = null) {
   let undoSnapshot = null;
 
   applyBtn.addEventListener('click', () => {
-    if (!current) return;
+    if (!current || !canEdit(current.user)) return;
     if (undoSnapshot) {
       const restored = undoSnapshot;
       undoSnapshot = null;
@@ -3392,8 +3419,13 @@ function buildChatContext(a) {
   const slugs = (a.solutions || []).map((solution) => (
     typeof solution === 'string' ? solution : solution.slug
   )).filter(Boolean);
-  const patchGuidance = isCanonicalAssessment(a.assessmentView) && !a.published
-    ? `\n\n${PATCH_PROMPT_INSTRUCTIONS}` : '';
+  const isCreator = canEdit(a.user) && !a.published;
+  let patchGuidance = '';
+  if (isCreator && isCanonicalAssessment(a.assessmentView)) {
+    patchGuidance = `\n\n${PATCH_PROMPT_INSTRUCTIONS}`;
+  } else if (!isCreator) {
+    patchGuidance = '\n\nViewer Q&A mode: this user is reviewing the assessment, not its creator. Answer their questions about the report thoroughly, but do NOT emit nash-patch blocks or claim to edit or update the report.';
+  }
   return `${solutionGuidanceText(slugs)}\n\n${buildAssessmentChatContext(a)}${patchGuidance}`;
 }
 
@@ -3417,16 +3449,19 @@ async function send(block, text) {
   autoResize(input);
   block.querySelector('.nash-session-send').disabled = true;
 
+  const isCreator = canEdit(current.user) && !current.published;
   current.messages.push({ role: 'user', content: question });
-  // Chat notes only reach the report on a re-run — flag it so the Re-run button
-  // shows it's needed (the published/report copy is now behind the discussion).
-  if (current.reportMarkdown || current.report) {
-    current.notesSinceRun = true;
-    renderRerunState(block);
+  if (isCreator) {
+    // Chat notes only reach the report on a re-run — flag it so the Re-run button
+    // shows it's needed (the published/report copy is now behind the discussion).
+    if (current.reportMarkdown || current.report) {
+      current.notesSinceRun = true;
+      renderRerunState(block);
+    }
+    // Fold attached docs into current.files so a later re-run includes them too.
+    current.files = mergeAssessmentFiles(assessmentFiles(current), docs);
+    persist(current);
   }
-  // Fold attached docs into current.files so a later re-run includes them too.
-  current.files = mergeAssessmentFiles(assessmentFiles(current), docs);
-  persist(current);
 
   const docsText = docs.length
     ? `\n\n=== ATTACHED DOCUMENT(S) ===\n${docs.map((d) => `--- ${d.name} ---\n${d.text || '(this file could not be read)'}`).join('\n\n')}`
@@ -3489,17 +3524,20 @@ async function send(block, text) {
       chatGrounded = true;
       const { cleanMarkdown, patch } = extractAssessmentPatch(content);
       bubble.innerHTML = renderMarkdown(cleanMarkdown || content);
+      const canPatch = isCreator && patch && isCanonicalAssessment(current.assessmentView);
       const msgEntry = {
         role: 'assistant',
         content: cleanMarkdown || content,
-        ...(patch ? { patch, patchApplied: false } : {}),
+        ...(canPatch ? { patch, patchApplied: false } : {}),
       };
       current.messages.push(msgEntry);
-      if (patch && isCanonicalAssessment(current.assessmentView) && !current.published) {
+      if (canPatch) {
         mountPatchCard(block, bubble, patch, msgEntry);
       }
-      current.previousResponseId = previousResponseId;
-      persist(current);
+      if (isCreator) {
+        current.previousResponseId = previousResponseId;
+        persist(current);
+      }
       scrollToBottom(thread);
     },
     onError: (err) => {

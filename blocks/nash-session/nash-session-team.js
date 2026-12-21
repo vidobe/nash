@@ -82,7 +82,7 @@ export function renderTeamHeaderHtml(assessment) {
   </button>`;
 }
 
-export function openTeamModal(assessment, { onCopyLink } = {}) {
+export function openTeamModal(assessment, { onCopyLink, onChange } = {}) {
   const existing = document.querySelector('.nash-team-backdrop');
   if (existing) existing.remove();
 
@@ -226,6 +226,7 @@ export function openTeamModal(assessment, { onCopyLink } = {}) {
       }
       const next = [...team.members, { email, role, addedAt: new Date().toISOString() }];
       const res = await saveTeamFor(slug, next, owner);
+      onChange?.();
       statusKind = 'ok';
       statusMsg = res.synced
         ? `Added ${formatMemberName(email)} (${role}).`
@@ -251,6 +252,7 @@ export function openTeamModal(assessment, { onCopyLink } = {}) {
         const target = btn.dataset.removeEmail.toLowerCase();
         const next = team.members.filter((m) => m.email.toLowerCase() !== target);
         const res = await saveTeamFor(slug, next, owner);
+        onChange?.();
         statusKind = 'ok';
         statusMsg = res.synced
           ? `Removed ${formatMemberName(target)}.`

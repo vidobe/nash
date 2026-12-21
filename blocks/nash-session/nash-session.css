@@ -11336,16 +11336,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   font-size: 9px;
 }
 
-/* Read-only mode for added colleagues (view & share only — Fluffy is creator-only) */
-.nash-session.nash-session--readonly .nash-session-workspace__toggle,
-.nash-session.nash-session--readonly .nash-session-workspace__chat,
-.nash-session.nash-session--readonly .nash-session-workspace__divider,
-.nash-session.nash-session--readonly .nash-session-head-rerun {
+/* Read-only mode for non-creators (view, share, and Fluffy Q&A allowed; report updates/re-runs are creator-only) */
+.nash-session.nash-session--readonly .nash-session-head-rerun,
+.nash-session.nash-session--readonly .nash-ed-title-edit {
   display: none;
-}
-
-.nash-session.nash-session--readonly .nash-session-assess-head--editorial {
-  padding-right: 24px;
 }
 
 /* ── Scoped assessment patch card in Fluffy chat ──────────── */
