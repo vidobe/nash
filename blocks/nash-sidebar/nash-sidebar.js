@@ -33,6 +33,7 @@ const MOCK_RECENT = [
 ];
 
 const USER_MENU = [
+  { text: 'Release Notes', icon: 'file', href: '/release-notes' },
   { text: 'About Nash', icon: 'info', href: '/about-nash' },
   { text: 'Solution Skills', icon: 'layers', href: '/solutions/' },
 ];
