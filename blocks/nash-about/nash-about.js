@@ -29,8 +29,8 @@ function text(row, idx) {
 function getAlienAvatar(name) {
   const key = (name || '').trim().toLowerCase();
 
-  // Max — crimson retro invader with twin antennae & pixel beard
-  if (key.includes('max')) {
+  // Vitor — crimson retro invader with twin antennae & pixel beard
+  if (key.includes('vitor')) {
     return `
       <svg class="nash-about__alien" viewBox="0 0 11 10" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="2" y="0" width="1" height="1" fill="#eb1000"/>
@@ -70,8 +70,8 @@ function getAlienAvatar(name) {
     `;
   }
 
-  // Vitor — sleek emerald cyber-visor alien
-  if (key.includes('vitor')) {
+  // Max — sleek emerald cyber-visor alien
+  if (key.includes('max')) {
     return `
       <svg class="nash-about__alien" viewBox="0 0 11 10" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="5" y="0" width="1" height="1" fill="#34d399"/>
