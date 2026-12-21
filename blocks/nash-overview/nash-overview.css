@@ -642,6 +642,55 @@ html[data-theme="dark"] .nash-overview {
   font-variant-numeric: tabular-nums;
 }
 
+.nash-overview .nash-overview-tile-pillars,
+.nash-overview-picker-backdrop .nash-overview-tile-pillars {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.nash-overview .nash-overview-pillar,
+.nash-overview-picker-backdrop .nash-overview-pillar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--ink-70, #4b4a45);
+  font: 600 11.5px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+  white-space: nowrap;
+}
+
+.nash-overview .nash-overview-pillar-dot,
+.nash-overview-picker-backdrop .nash-overview-pillar-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pillar-light, #6b7280);
+}
+
+html[data-theme='dark'] .nash-overview .nash-overview-pillar-dot,
+html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot {
+  background: var(--pillar-dark, #9a9da6);
+}
+
+.nash-overview .nash-overview-tile-sep,
+.nash-overview-picker-backdrop .nash-overview-tile-sep {
+  flex: none;
+  opacity: 0.6;
+}
+
+.nash-overview .nash-overview-tile-meta-text,
+.nash-overview-picker-backdrop .nash-overview-tile-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .nash-overview .nash-overview-tile-solutions {
   display: -webkit-box;
   overflow: hidden;
@@ -662,10 +711,13 @@ html[data-theme="dark"] .nash-overview {
 }
 
 .nash-overview .nash-overview-tile-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
   overflow: hidden;
   color: var(--ink-40, #6b6963);
   font: 400 12px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1454,8 +1506,14 @@ html[data-theme="dark"] .nash-overview-picker-item:hover {
 }
 
 .nash-overview-picker-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
   color: var(--ink-40, #6b6963);
   font: 400 11.5px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
+  white-space: nowrap;
 }
 
 .nash-overview-picker-right {

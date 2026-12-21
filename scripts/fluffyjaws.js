@@ -8,7 +8,7 @@
  * Docs: https://fluffyjaws.adobe.com/docs/api
  */
 
-import { ensureFreshToken } from './nash-auth.js';
+import { ensureFreshToken, logout, sanitizeToken } from './nash-auth.js';
 
 const FJ_BASE_URL = (typeof window !== 'undefined' && window.location?.hostname === 'localhost')
   ? '/_local-fj'
@@ -25,7 +25,8 @@ const AUTH_KEY = 'nash-fj-auth';
 export function getToken() {
   try {
     const auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-    if (auth && auth.accessToken && Date.now() < auth.expires) return auth.accessToken;
+    const clean = sanitizeToken(auth?.accessToken);
+    if (auth && clean && Date.now() < auth.expires) return clean;
   } catch {
     // fall through
   }
@@ -187,7 +188,7 @@ export async function streamQualification({
     if (previousResponseId) body.previousResponseId = previousResponseId;
 
     const postStream = (authToken) => {
-      const cleanToken = String(authToken || '').trim().replace(/^Bearer\s+/i, '');
+      const cleanToken = sanitizeToken(authToken);
       return fetch(`${FJ_BASE_URL}/api/v1/stream`, {
         method: 'POST',
         headers: {
@@ -217,8 +218,11 @@ export async function streamQualification({
         // fall through to generic status message
       }
       if (response.status === 401) {
+        if (!explicitToken && /malformed jwt|invalid token/i.test(detail)) {
+          try { logout(); } catch { /* ignore in test/headless envs */ }
+        }
         throw new Error(detail
-          ? `FluffyJaws 401 — ${detail}`
+          ? `FluffyJaws 401 — ${detail}. Please sign in again.`
           : 'Your FluffyJaws session expired (401). Please sign out and sign back in.');
       }
       throw new Error(detail

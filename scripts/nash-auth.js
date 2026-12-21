@@ -42,6 +42,15 @@ function read() {
   }
 }
 
+/** Strips surrounding quotes, repeated `Bearer ` prefixes, and any whitespace from a token. */
+export function sanitizeToken(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/^(?:Bearer\s+)+/i, '')
+    .replace(/\s+/g, '');
+}
+
 /* Decode a JWT payload (id_token) to read OIDC claims like name/email. */
 function decodeJwt(jwt) {
   try {
@@ -58,7 +67,7 @@ function store(data) {
   const prev = read() || {};
   const claims = data.id_token ? decodeJwt(data.id_token) : null;
   const payload = {
-    accessToken: data.access_token,
+    accessToken: sanitizeToken(data.access_token),
     refreshToken: data.refresh_token || prev.refreshToken || null,
     expires: Date.now() + ((data.expires_in || 3600) - 60) * 1000,
     // Identity from the id_token; preserve previous values if a refresh omits it.
@@ -176,10 +185,11 @@ export async function handleRedirectCallback() {
 /** Returns a valid access token, refreshing if needed; null if not logged in. */
 export async function ensureFreshToken({ minValidityMs = 0, force = false } = {}) {
   const a = read();
-  if (!a || !a.accessToken) return null;
-  if (!force && Date.now() + minValidityMs < a.expires) return a.accessToken;
+  const current = sanitizeToken(a?.accessToken);
+  if (!a || !current) return null;
+  if (!force && Date.now() + minValidityMs < a.expires) return current;
   const stillValid = !force && Date.now() < a.expires;
-  if (!a.refreshToken) return stillValid ? a.accessToken : null;
+  if (!a.refreshToken) return stillValid ? current : null;
 
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
@@ -193,11 +203,11 @@ export async function ensureFreshToken({ minValidityMs = 0, force = false } = {}
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
     });
-    if (!resp.ok) return stillValid ? a.accessToken : null;
+    if (!resp.ok) return stillValid ? current : null;
     const data = await resp.json();
     store(data);
-    return data.access_token;
+    return sanitizeToken(data.access_token) || null;
   } catch {
-    return stillValid ? a.accessToken : null;
+    return stillValid ? current : null;
   }
 }

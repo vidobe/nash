@@ -26,6 +26,7 @@ import {
 import {
   INTAKE_DIMENSIONS, INTAKE_VERSION, answerCounts, evidencedDimensions,
 } from '../../scripts/nash-intake.js';
+import { PILLARS, SOLUTION_PILLARS } from '../nash-solutions/nash-solutions.js';
 
 const MOCK_REPORTS = [
   {
@@ -201,6 +202,7 @@ function mapLocalAssessment(a, idx) {
     pct: state.status === 'done' ? 100 : 0,
     user: a.user || (getUserInfo()?.email || ''),
     solutions: (a.solutions || []).map((s) => s.name).join(', ') || a.solutionNames || '',
+    solutionSlugs: (a.solutions || []).map((s) => s.slug).filter(Boolean),
     dimensions: Array.isArray(a.dimensions) ? a.dimensions : [],
     assessmentView: a.assessmentView || null,
     time: relativeTime(ts),
@@ -282,6 +284,86 @@ function shortSolution(name) {
       .trim(),
   );
   return short || name;
+}
+
+/* Map display names from /qualifications/query.json to canonical solution slugs. */
+const SOLUTION_NAME_PATTERNS = [
+  [/\bassets?\b/i, 'aem-assets'],
+  [/\bforms?\b/i, 'aem-forms'],
+  [/\bguides?\b/i, 'aem-guides'],
+  [/\bsites?\s+optimizer\b/i, 'sites-optimizer'],
+  [/\bcommerce\s+optimizer\b/i, 'commerce-optimizer'],
+  [/\bbrand\s+concierge\b/i, 'brand-concierge'],
+  [/\b(?:brand\s+visibility|llmo)\b/i, 'llmo'],
+  [/\bllm\s+apps?\b/i, 'llm-apps'],
+  [/\badvertising\b/i, 'advertising'],
+  [/\bcommerce\b/i, 'commerce'],
+  [/\b(?:aem|experience\s+manager)\b/i, 'aem'],
+  [/\bworkfront\b/i, 'workfront'],
+  [/\bframe\.?io\b/i, 'frame-io'],
+  [/\bsubstance\s*3d\b/i, 'substance-3d'],
+  [/\blearning\s+manager\b/i, 'learning-manager'],
+  [/\bexpress\b/i, 'adobe-express'],
+  [/\bfirefly\b/i, 'firefly-services'],
+  [/\bexperimentation\s+accelerator\b/i, 'experimentation-accelerator'],
+  [/\bjourney\s+optimizer\b|\bajo\b/i, 'journey-optimizer'],
+  [/\breal[- ]?time\s+(?:customer\s+data\s+platform|cdp)\b|\brt-?cdp\b/i, 'rtcdp'],
+  [/\bcustomer\s+journey\s+analytics\b|\bcja\b/i, 'cja'],
+  [/\bcontent\s+analytics\b/i, 'content-analytics'],
+  [/\bmarketing\s+campaign\s+analytics\b/i, 'marketing-campaign-analytics'],
+  [/\baudience\s+manager\b/i, 'audience-manager'],
+  [/\bmarketo\b/i, 'marketo'],
+  [/\bcampaign\b/i, 'campaign'],
+  [/\btarget\b/i, 'target'],
+  [/\banalytics\b/i, 'analytics'],
+  [/\bagent\s+orchestrator\b/i, 'agent-orchestrator'],
+  [/\bcoworker\b/i, 'cx-enterprise-coworker'],
+  [/\bbrand\s+intelligence\b/i, 'brand-intelligence'],
+  [/\bengagement\s+intelligence\b/i, 'engagement-intelligence'],
+  [/\bexperience\s+platform\b|\baep\b/i, 'experience-platform'],
+  [/\bapp\s+builder\b|\bdeveloper\b/i, 'developer-app-builder'],
+];
+
+function slugForSolutionName(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  const direct = raw.toLowerCase();
+  if (SOLUTION_PILLARS[direct]) return direct;
+  const match = SOLUTION_NAME_PATTERNS.find(([pattern]) => pattern.test(raw));
+  return match ? match[1] : '';
+}
+
+function pillarsForReport(r) {
+  const ids = new Set();
+  (Array.isArray(r.solutionSlugs) ? r.solutionSlugs : []).forEach((slug) => {
+    const pillarId = SOLUTION_PILLARS[slug];
+    if (pillarId) ids.add(pillarId);
+  });
+  solutionNames(r.solutions).forEach((name) => {
+    const pillarId = SOLUTION_PILLARS[slugForSolutionName(name)];
+    if (pillarId) ids.add(pillarId);
+  });
+  return PILLARS.filter((pillar) => ids.has(pillar.id));
+}
+
+function pillarsForGroup(group) {
+  const ids = new Set(group.flatMap((r) => pillarsForReport(r).map((p) => p.id)));
+  return PILLARS.filter((pillar) => ids.has(pillar.id));
+}
+
+function pillarTagsHtml(pillars) {
+  if (!pillars.length) return '';
+  const items = pillars.map((pillar) => `<span class="nash-overview-pillar" style="--pillar-light:${pillar.accent};--pillar-dark:${pillar.darkAccent}">
+    <i class="nash-overview-pillar-dot" aria-hidden="true"></i>${esc(pillar.name)}
+  </span>`).join('');
+  return `<span class="nash-overview-tile-pillars" aria-label="Solution groups">${items}</span>`;
+}
+
+function tileFooterMetaHtml(pillars, meta) {
+  const tags = pillarTagsHtml(pillars);
+  if (!tags) return `<span class="nash-overview-tile-meta-text">${esc(meta || '—')}</span>`;
+  if (!meta) return tags;
+  return `${tags}<span class="nash-overview-tile-sep" aria-hidden="true">&middot;</span><span class="nash-overview-tile-meta-text">${esc(meta)}</span>`;
 }
 
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
@@ -493,6 +575,7 @@ function buildCard(r) {
   const allowDelete = canDelete(r.user);
   if (bookmarked) card.classList.add('is-bookmarked');
   const sols = tileSolutionsLine(r);
+  const pillars = pillarsForReport(r);
   const meta = tileOwnerDate(r);
 
   card.innerHTML = `
@@ -507,7 +590,7 @@ function buildCard(r) {
       ${tileDimensionsBody(r)}
     </div>
     <div class="nash-overview-tile-foot">
-      <span class="nash-overview-tile-meta">${esc(meta || '—')}</span>
+      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}</span>
       <div class="nash-overview-menuwrap">
         <button class="nash-overview-menu-btn" aria-label="More options for ${esc(r.company || 'this assessment')}" type="button" aria-haspopup="true" aria-expanded="false">
           <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -573,13 +656,14 @@ function openGroupPicker(group) {
   const itemsHtml = group.map((r, idx) => {
     const label = assessmentRowLabel(r, idx);
     const sols = tileSolutionsLine(r);
+    const pillars = pillarsForReport(r);
     const meta = tileOwnerDate(r);
     return `
       <button type="button" class="nash-overview-picker-item" data-report-idx="${idx}">
         <span class="nash-overview-picker-main">
           <span class="nash-overview-picker-name">${esc(label)}</span>
           <span class="nash-overview-picker-sub" title="${esc(sols.title || sols.text)}">${esc(sols.text)}</span>
-          ${meta ? `<span class="nash-overview-picker-meta">${esc(meta)}</span>` : ''}
+          ${(pillars.length || meta) ? `<span class="nash-overview-picker-meta">${tileFooterMetaHtml(pillars, meta)}</span>` : ''}
         </span>
         <span class="nash-overview-picker-right">
           ${combinedVerdictPill(r)}
@@ -641,6 +725,7 @@ function buildOpportunityCard(group) {
 
   const allFull = [...new Set(group.flatMap((r) => solutionNames(r.solutions)))];
   const allShort = [...new Set(allFull.map(shortSolution))];
+  const pillars = pillarsForGroup(group);
   const solsText = allShort.length
     ? allShort.slice(0, 3).join(' · ') + (allShort.length > 3 ? ` · +${allShort.length - 3} more` : '')
     : 'Multiple assessments';
@@ -677,7 +762,7 @@ function buildOpportunityCard(group) {
       <div class="nash-overview-group-preview">${previewRows}</div>
     </div>
     <div class="nash-overview-tile-foot">
-      <span class="nash-overview-tile-meta">${esc(meta || '—')}</span>
+      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}</span>
       <span class="nash-overview-tile-cta" aria-hidden="true">View all →</span>
     </div>
   `;
@@ -1003,7 +1088,8 @@ export default async function decorate(block) {
     if (state.q) {
       list = list.filter((r) => r.company.toLowerCase().includes(state.q)
         || (r.assessmentName || '').toLowerCase().includes(state.q)
-        || (r.solutions || '').toLowerCase().includes(state.q));
+        || (r.solutions || '').toLowerCase().includes(state.q)
+        || pillarsForReport(r).some((p) => p.name.toLowerCase().includes(state.q)));
     }
     const by = state.sort === 'score'
       ? (a, b) => {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { streamQualification } from '../scripts/fluffyjaws.js';
+import { sanitizeToken } from '../scripts/nash-auth.js';
 
 const encoder = new TextEncoder();
 
@@ -295,6 +296,12 @@ test('cancels a pending stream read on abort', { timeout: 1000 }, async (t) => {
   assertFailed(result);
   assert.equal(result.errors[0].name, 'AbortError');
   assert.equal(cancelled, true);
+});
+
+test('sanitizes repeated Bearer prefixes, quotes, and internal whitespace from tokens', () => {
+  assert.equal(sanitizeToken('Bearer Bearer eyJ.abc.def'), 'eyJ.abc.def');
+  assert.equal(sanitizeToken('"Bearer eyJ.abc\n .def"'), 'eyJ.abc.def');
+  assert.equal(sanitizeToken('  eyJ.abc.def  '), 'eyJ.abc.def');
 });
 
 test('keeps the intentional unauthenticated development response explicitly marked as mock', async (t) => {

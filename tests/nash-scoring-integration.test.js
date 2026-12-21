@@ -721,3 +721,34 @@ test('drafts, runs and interrupted runs each say what state they are in', async 
   assert.doesNotMatch(table, /Unassigned assessment/);
   assert.doesNotMatch(table, /nash-overview-favicon/);
 });
+
+test('cards display Adobe CX Enterprise solution groupings such as Content Supply Chain', async (t) => {
+  const block = browser(t, [], [
+    queryRow('Heineken', '82', {
+      scoringstatus: 'scored',
+      solutionnames: 'AEM Assets as a Cloud Service, Adobe Workfront',
+    }),
+    queryRow('Tessenderlo Group', '74', {
+      scoringstatus: 'scored',
+      solutionnames: 'Adobe Experience Manager as Cloud Service, AEM Assets as a Cloud Service',
+    }),
+    queryRow('Ethias', '68', {
+      scoringstatus: 'scored',
+      solutionnames: '',
+    }),
+  ]);
+  await decorateOverview(block);
+
+  const byCompany = (name) => cards(block).find((card) => card.dataset.company === name);
+  const heineken = byCompany('heineken');
+  assert.match(heineken.innerHTML, /nash-overview-tile-pillars/);
+  assert.match(heineken.innerHTML, /Content Supply Chain/);
+  assert.doesNotMatch(heineken.innerHTML, /Brand Visibility/);
+
+  const tessenderlo = byCompany('tessenderlo group');
+  assert.match(tessenderlo.innerHTML, /Brand Visibility/);
+  assert.match(tessenderlo.innerHTML, /Content Supply Chain/);
+
+  const ethias = byCompany('ethias');
+  assert.doesNotMatch(ethias.innerHTML, /nash-overview-tile-pillars/);
+});
