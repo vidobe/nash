@@ -151,6 +151,38 @@ export function stripGateReferences(value, gateIds, evidenceIds, onRemove) {
   }));
 }
 
+/**
+ * Prunes evidenceRefs IDs that are not present in the assessment's evidence register.
+ * If pruning removes every ref from a previously non-empty list, falls back to the first
+ * registered evidence ID so a single hallucinated citation never discards a completed report.
+ */
+function pruneUnknownEvidenceRefs(value, evidenceIds, fallbackId, onRemove) {
+  if (Array.isArray(value)) {
+    return value.map((item) => pruneUnknownEvidenceRefs(item, evidenceIds, fallbackId, onRemove));
+  }
+  if (!object(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([field, item]) => {
+    if (field === 'evidenceRefs' && Array.isArray(item) && item.length) {
+      const valid = [];
+      const removed = [];
+      item.forEach((id) => {
+        if (evidenceIds.has(key(id))) {
+          if (!valid.includes(id)) valid.push(id);
+        } else {
+          removed.push(id);
+        }
+      });
+      if (removed.length) {
+        onRemove?.(removed);
+        const fallback = fallbackId ? [fallbackId] : [];
+        return [field, valid.length ? valid : fallback];
+      }
+      return [field, valid];
+    }
+    return [field, pruneUnknownEvidenceRefs(item, evidenceIds, fallbackId, onRemove)];
+  }));
+}
+
 const SEARCH_REDIRECT = /^https:\/\/(?:vertexaisearch\.cloud\.google\.com|www\.google\.[a-z.]+\/url)\b|grounding-api-redirect/i;
 
 /**
@@ -199,6 +231,24 @@ export function repairAssessmentView(view, onRepair) {
       onRepair?.({
         type: 'gate-reference-removed',
         detail: `${removed.length} acceptance-gate reference${removed.length > 1 ? 's' : ''} removed from evidence lists (${[...new Set(removed)].join(', ')})`,
+      });
+    }
+  }
+  const evidenceList = Array.isArray(repaired.evidence) ? repaired.evidence : [];
+  const registeredIds = new Set(evidenceList.map((item) => key(item?.id)).filter(Boolean));
+  const fallbackEvidenceId = evidenceList.find((item) => nonempty(item?.id))?.id || '';
+  if (registeredIds.size) {
+    const unknownRefs = [];
+    repaired = pruneUnknownEvidenceRefs(
+      repaired,
+      registeredIds,
+      fallbackEvidenceId,
+      (ids) => unknownRefs.push(...ids),
+    );
+    if (unknownRefs.length) {
+      onRepair?.({
+        type: 'unknown-evidence-ref-removed',
+        detail: `${unknownRefs.length} unregistered evidence reference${unknownRefs.length > 1 ? 's' : ''} removed (${[...new Set(unknownRefs)].join(', ')})`,
       });
     }
   }

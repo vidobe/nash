@@ -376,3 +376,29 @@ test('integrity review normalizes non-array publicReferences instead of failing 
   assert.deepEqual(afterObj.publicReferences, [singleRef]);
   assert.ok(objRepairs.some((item) => item.type === 'public-reference-normalized'));
 });
+
+test('repairAssessmentView prunes unregistered evidenceRefs instead of failing integrity review', () => {
+  const core = rubricCore();
+  const aiDetail = core.dimensionDetails.find((d) => d.name === 'AI & Agentic Fit');
+  const techDetail = core.dimensionDetails.find((d) => d.name === 'Technical Fit');
+  aiDetail.evidenceRefs = ['E1', 'E99'];
+  aiDetail.criteria[0].evidenceRefs = ['E99'];
+  techDetail.criteria[0].evidenceRefs = ['MISSING-1'];
+
+  const repairs = [];
+  const repaired = applyAssessmentRubric(repairAssessmentView(core, (item) => repairs.push(item)));
+  assert.deepEqual(validateAssessmentView(repaired), []);
+  assert.deepEqual(
+    repaired.dimensionDetails.find((d) => d.name === 'AI & Agentic Fit').evidenceRefs,
+    ['E1'],
+  );
+  assert.deepEqual(
+    repaired.dimensionDetails.find((d) => d.name === 'AI & Agentic Fit').criteria[0].evidenceRefs,
+    ['E1'],
+  );
+  assert.deepEqual(
+    repaired.dimensionDetails.find((d) => d.name === 'Technical Fit').criteria[0].evidenceRefs,
+    ['E1'],
+  );
+  assert.ok(repairs.some((item) => item.type === 'unknown-evidence-ref-removed'));
+});
