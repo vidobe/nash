@@ -9,6 +9,7 @@
 import { assessmentScore } from '../../scripts/nash-scoring.js';
 import { ratingsWithoutEvidence, verdictForScore } from '../../scripts/nash-rubric.js';
 import { isCustomerShareableUrl } from '../../scripts/nash-assessment-contract.js';
+import { renderTeamHeaderHtml } from './nash-session-team.js';
 import { referenceKind, solutionSelection } from '../../scripts/nash-assessment-view.js';
 import { assessmentTitle } from '../../scripts/da-doc.js';
 
@@ -942,6 +943,11 @@ export function renderEditorialReport(assessment, { archDiagramHtml = '' } = {})
               <button type="button" data-ed-share="brief">Copy solution rationale</button>
               <button type="button" data-ed-share="markdown">Copy markdown</button>
             </div>
+          </div>
+
+          <div class="nash-ed-rail__team">
+            <div class="nash-ed-rail__heading">TEAM</div>
+            <div class="nash-ed-rail__team-wrap">${renderTeamHeaderHtml(assessment)}</div>
           </div>
         </aside>
       </div>

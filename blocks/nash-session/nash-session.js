@@ -1159,7 +1159,6 @@ function editorialHeadHtml(a) {
       ${editorialHeadTabsHtml(a)}
     </div>
     <div class="nash-session-assess-actions nash-ed-head-actions">
-      <div class="nash-session-head-team-wrap">${renderTeamHeaderHtml(a)}</div>
       ${headShareHtml(a)}
     </div>
     <div class="nash-ed-top-progress" aria-hidden="true"></div>
@@ -1167,23 +1166,9 @@ function editorialHeadHtml(a) {
 }
 
 function refreshTeamTrigger(block) {
-  const wrap = block.querySelector('.nash-session-head-team-wrap');
+  const wrap = block.querySelector('.nash-ed-rail__team-wrap');
   if (!wrap || !current) return;
   wrap.innerHTML = renderTeamHeaderHtml(current);
-}
-
-function wireTeamActions(block) {
-  const wrap = block.querySelector('.nash-session-head-team-wrap');
-  if (!wrap || wrap.dataset.wired === 'true') return;
-  wrap.dataset.wired = 'true';
-  const signal = renderBindings.get(block)?.signal;
-  wrap.addEventListener('click', (event) => {
-    if (!event.target.closest('[data-ed-team]') || !current) return;
-    openTeamModal(current, {
-      onCopyLink: () => handleShareAction('link'),
-      onChange: () => refreshTeamTrigger(block),
-    });
-  }, { signal });
 }
 
 function wireEditorial(block) {
@@ -1227,7 +1212,6 @@ function refreshHeadActions(block) {
     head.classList.add('nash-session-assess-head--editorial');
     head.innerHTML = editorialHeadHtml(current);
     wireShareActions(block);
-    wireTeamActions(block);
     renderRerunState(block);
     return;
   }

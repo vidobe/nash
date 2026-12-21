@@ -10474,6 +10474,18 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   color: var(--ed-accent);
 }
 
+.nash-session .nash-ed-rail__team {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ed-rule);
+}
+
+.nash-session .nash-ed-rail__team-wrap {
+  display: flex;
+  align-items: center;
+  margin-top: 6px;
+}
+
 .nash-session .nash-ed-toast {
   position: fixed;
   bottom: 24px;
