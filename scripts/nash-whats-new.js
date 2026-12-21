@@ -78,7 +78,7 @@ export default async function maybeShowWhatsNew() {
       <ul class="nash-wn-list">
         ${HIGHLIGHTS.map((item) => `
           <li class="nash-wn-item">
-            <span class="nash-wn-num">${item.num}</span>
+            <span class="nash-wn-num" aria-hidden="true">└</span>
             <div class="nash-wn-copy">
               <strong>${item.title}</strong>
               <span>${item.text}</span>

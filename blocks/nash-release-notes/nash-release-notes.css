@@ -186,7 +186,10 @@
 }
 
 .nash-rn__item-num {
-  opacity: 0.8;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.85;
 }
 
 .nash-rn__item-title {

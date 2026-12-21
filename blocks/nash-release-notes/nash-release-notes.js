@@ -96,7 +96,7 @@ export default async function decorate(block) {
         ${rel.items.map((item) => `
           <article class="nash-rn__item">
             <div class="nash-rn__item-head">
-              ${item.num ? `<span class="nash-rn__item-num">${item.num}</span>` : ''}
+              <span class="nash-rn__item-num" aria-hidden="true">└</span>
               ${item.kicker ? `<span class="nash-rn__item-kicker">${item.kicker}</span>` : ''}
             </div>
             <h3 class="nash-rn__item-title">${item.title}</h3>

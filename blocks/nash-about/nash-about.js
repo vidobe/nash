@@ -173,7 +173,7 @@ export default async function decorate(block) {
       if (item.kind === 'fact') {
         return `
           <article class="nash-about__fact">
-            <span class="nash-about__fact-idx">${item.idx}</span>
+            <span class="nash-about__fact-idx" aria-hidden="true">└</span>
             <div class="nash-about__fact-body">
               <h3>${item.title}</h3>
               <p>${item.body}</p>
@@ -184,7 +184,7 @@ export default async function decorate(block) {
       if (item.kind === 'step') {
         return `
           <article class="nash-about__step">
-            <span class="nash-about__step-num">${String(item.num).padStart(2, '0')}</span>
+            <span class="nash-about__step-num" aria-hidden="true">└</span>
             <div class="nash-about__step-body">
               <h3>${item.title}</h3>
               <p>${item.body}</p>
@@ -250,10 +250,10 @@ export default async function decorate(block) {
         </div>
       ` : ''}
 
-      ${data.sections.map((s, idx) => `
+      ${data.sections.map((s) => `
         <section class="nash-about__section">
           <div class="nash-about__section-head">
-            <span class="nash-about__section-num">${String(idx + 1).padStart(2, '0')}</span>
+            <span class="nash-about__section-num" aria-hidden="true">└</span>
             <h2>${s.title}</h2>
           </div>
           <div class="nash-about__section-body">

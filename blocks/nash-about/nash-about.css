@@ -152,9 +152,10 @@
 }
 
 .nash-about__section-num {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
   color: var(--red, #eb1000);
   flex-shrink: 0;
 }
@@ -218,8 +219,8 @@
 .nash-about__fact,
 .nash-about__step {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
   padding: 14px 0;
 }
 
@@ -235,9 +236,9 @@
 
 .nash-about__fact-idx,
 .nash-about__step-num {
-  font-family: var(--serif, 'DM Serif Display', georgia, serif);
-  font-size: 16px;
-  line-height: 1.4;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--red, #eb1000);
 }
 
