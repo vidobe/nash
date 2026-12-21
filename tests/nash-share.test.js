@@ -12,6 +12,17 @@ const SAMPLE = {
       conditions: ['Confirm ERP product-feed latency', 'Validate multi-brand governance model'],
       nextAction: 'Schedule architecture workshop with VP Digital',
     },
+    customerContext: {
+      objectives: 'Launch 14 regional storefronts faster; Unify brand governance',
+      challenges: 'Fragmented legacy CMS stack; Slow manual asset approvals',
+    },
+    valueMappings: [
+      {
+        customerNeed: 'Faster campaign turnaround',
+        adobeCapability: 'AEM Sites Edge Delivery + AEM Assets',
+        outcome: 'Cuts launch cycle from 3 weeks to 2 days',
+      },
+    ],
     solutions: [
       { product: 'Adobe Experience Manager Sites', selection: 'recommended' },
       { product: 'Adobe Experience Manager Assets', selection: 'recommended' },
@@ -66,11 +77,17 @@ test('buildExecBrief outputs universal rich HTML and clean plain text without ra
   });
   assert.match(text, /^Nash Qualification: Acme Retail/m);
   assert.match(text, /Verdict: Go \(78\/100\) — Strong AEM Sites \+ Assets fit/);
+  assert.match(text, /Customer objectives:\n• Launch 14 regional storefronts faster/);
+  assert.match(text, /Customer challenges:\n• Fragmented legacy CMS stack/);
   assert.match(text, /• Multi-brand campaign launch — Cut page launch from 3 weeks to 2 days/);
+  assert.match(text, /Adobe value:\n• Faster campaign turnaround → AEM Sites Edge Delivery \+ AEM Assets: Cuts launch cycle/);
   assert.match(text, /Open full Nash report: https:\/\/main--nash--vidobe\.aem\.page\/session\?id=123/);
   assert.doesNotMatch(text, /\*\*|<https:/);
 
   assert.match(html, /<strong>Nash Qualification: Acme Retail<\/strong>/);
+  assert.match(html, /<strong>Customer objectives:<\/strong>/);
+  assert.match(html, /<strong>Customer challenges:<\/strong>/);
+  assert.match(html, /<strong>Adobe value:<\/strong>/);
   assert.match(html, /<ul><li>Confirm ERP product-feed latency<\/li>/);
   assert.match(html, /<a href="https:\/\/main--nash--vidobe\.aem\.page\/session\?id=123">Open full Nash report<\/a>/);
 });

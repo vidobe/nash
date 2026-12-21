@@ -44,9 +44,26 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
+function splitItems(value) {
+  if (Array.isArray(value)) return value.map(clean).filter(Boolean);
+  return String(value || '')
+    .split(/[;\n]+/)
+    .map((s) => clean(s).replace(/^[•\-*]\s*/, '').replace(/\.$/, ''))
+    .filter(Boolean);
+}
+
 function extractBriefData(assessment = {}, url = '') {
   const view = assessment.assessmentView || {};
   const executive = view.executive || {};
+  const context = view.customerContext || {};
+  const valueMappings = (Array.isArray(view.valueMappings) ? view.valueMappings : [])
+    .map((m) => ({
+      need: clean(m?.customerNeed).replace(/\.$/, ''),
+      capability: clean(m?.adobeCapability).replace(/\.$/, ''),
+      outcome: clean(m?.outcome),
+    }))
+    .filter((m) => m.need || m.capability || m.outcome)
+    .slice(0, 6);
   return {
     company: clean(assessment.opportunity || assessment.company) || 'Customer Qualification',
     dr: clean(assessment.dr),
@@ -54,15 +71,24 @@ function extractBriefData(assessment = {}, url = '') {
     summary: clean(executive.summary),
     verdict: verdictLine(assessment, view),
     stack: recommendedStack(assessment, view),
+    objectives: splitItems(context.objectives).slice(0, 5),
+    challenges: splitItems(context.challenges).slice(0, 5),
+    valueMappings,
     conditions: (Array.isArray(executive.conditions) ? executive.conditions : [])
       .map(clean).filter(Boolean).slice(0, 3),
     useCases: (Array.isArray(view.useCases) ? view.useCases : [])
       .filter((item) => clean(item?.name))
-      .slice(0, 3)
+      .slice(0, 5)
       .map((item) => ({ name: clean(item.name), outcome: clean(item.outcome) })),
     nextAction: clean(executive.nextAction),
     link: shareUrl(assessment, url),
   };
+}
+
+function formatValueItem(item) {
+  const lead = [item.need, item.capability].filter(Boolean).join(' → ');
+  if (lead && item.outcome) return `${lead}: ${item.outcome}`;
+  return lead || item.outcome;
 }
 
 /**
@@ -80,15 +106,27 @@ export function buildExecBrief(assessment = {}, { url = '' } = {}) {
   ];
   if (d.stack.length) textLines.push(`Recommended stack: ${d.stack.join(', ')}`);
   if (d.summary) textLines.push('', d.summary);
-  if (d.conditions.length) {
-    textLines.push('', 'Key conditions / risks:');
-    d.conditions.forEach((item) => textLines.push(`• ${item}`));
+  if (d.objectives.length) {
+    textLines.push('', 'Customer objectives:');
+    d.objectives.forEach((item) => textLines.push(`• ${item}`));
+  }
+  if (d.challenges.length) {
+    textLines.push('', 'Customer challenges:');
+    d.challenges.forEach((item) => textLines.push(`• ${item}`));
   }
   if (d.useCases.length) {
     textLines.push('', 'Priority use cases:');
     d.useCases.forEach((item) => {
       textLines.push(`• ${item.outcome ? `${item.name} — ${item.outcome}` : item.name}`);
     });
+  }
+  if (d.valueMappings.length) {
+    textLines.push('', 'Adobe value:');
+    d.valueMappings.forEach((item) => textLines.push(`• ${formatValueItem(item)}`));
+  }
+  if (d.conditions.length) {
+    textLines.push('', 'Key conditions / risks:');
+    d.conditions.forEach((item) => textLines.push(`• ${item}`));
   }
   if (d.nextAction) textLines.push('', `Next action: ${d.nextAction}`);
   if (d.link) textLines.push('', `Open full Nash report: ${d.link}`);
@@ -99,14 +137,29 @@ export function buildExecBrief(assessment = {}, { url = '' } = {}) {
       + `${d.stack.length ? `<br><strong>Recommended stack:</strong> ${escapeHtml(d.stack.join(', '))}` : ''}</p>`,
   ];
   if (d.summary) htmlParts.push(`<p>${escapeHtml(d.summary)}</p>`);
-  if (d.conditions.length) {
-    htmlParts.push(`<p><strong>Key conditions / risks:</strong></p><ul>${
-      d.conditions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
+  if (d.objectives.length) {
+    htmlParts.push(`<p><strong>Customer objectives:</strong></p><ul>${
+      d.objectives.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
+    }</ul>`);
+  }
+  if (d.challenges.length) {
+    htmlParts.push(`<p><strong>Customer challenges:</strong></p><ul>${
+      d.challenges.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
     }</ul>`);
   }
   if (d.useCases.length) {
     htmlParts.push(`<p><strong>Priority use cases:</strong></p><ul>${
       d.useCases.map((item) => `<li>${escapeHtml(item.outcome ? `${item.name} — ${item.outcome}` : item.name)}</li>`).join('')
+    }</ul>`);
+  }
+  if (d.valueMappings.length) {
+    htmlParts.push(`<p><strong>Adobe value:</strong></p><ul>${
+      d.valueMappings.map((item) => `<li>${escapeHtml(formatValueItem(item))}</li>`).join('')
+    }</ul>`);
+  }
+  if (d.conditions.length) {
+    htmlParts.push(`<p><strong>Key conditions / risks:</strong></p><ul>${
+      d.conditions.map((item) => `<li>${escapeHtml(item)}</li>`).join('')
     }</ul>`);
   }
   if (d.nextAction) {
@@ -137,9 +190,14 @@ export function buildShareBrief(assessment = {}, { format = 'slack', url = '' } 
   if (d.stack.length) lines.push(`${bold('Recommended stack:')} ${d.stack.join(', ')}`);
   if (d.summary) lines.push('', d.summary);
 
-  if (d.conditions.length) {
-    lines.push('', bold('Key conditions / risks:'));
-    d.conditions.forEach((item) => lines.push(bullet(item)));
+  if (d.objectives.length) {
+    lines.push('', bold('Customer objectives:'));
+    d.objectives.forEach((item) => lines.push(bullet(item)));
+  }
+
+  if (d.challenges.length) {
+    lines.push('', bold('Customer challenges:'));
+    d.challenges.forEach((item) => lines.push(bullet(item)));
   }
 
   if (d.useCases.length) {
@@ -147,6 +205,16 @@ export function buildShareBrief(assessment = {}, { format = 'slack', url = '' } 
     d.useCases.forEach((item) => {
       lines.push(bullet(item.outcome ? `${item.name} — ${item.outcome}` : item.name));
     });
+  }
+
+  if (d.valueMappings.length) {
+    lines.push('', bold('Adobe value:'));
+    d.valueMappings.forEach((item) => lines.push(bullet(formatValueItem(item))));
+  }
+
+  if (d.conditions.length) {
+    lines.push('', bold('Key conditions / risks:'));
+    d.conditions.forEach((item) => lines.push(bullet(item)));
   }
 
   if (d.nextAction) lines.push('', `${bold('Next action:')} ${d.nextAction}`);

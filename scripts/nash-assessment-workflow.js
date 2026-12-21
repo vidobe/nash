@@ -7,7 +7,7 @@ import {
 } from './nash-assessment-prompts.js';
 import { FIT_LEVELS, OFFER_LEVELS, applyAssessmentRubric } from './nash-rubric.js';
 import { latestGeneration, parseModelJson, syntaxCorrection } from './nash-model-json.js';
-import { solutionGuidanceText } from './nash-assessment-guidance.js';
+import { solutionGuidanceText, stripStaleAnalystCitations } from './nash-assessment-guidance.js';
 import { isNashOwnedEvidence, isTrustBaselineEvidence } from './nash-trust-baseline.js';
 import {
   applyAssessmentReview, buildAssessmentReviewCorrectionMessages, buildAssessmentReviewMessages,
@@ -20,7 +20,9 @@ export async function fetchSkillsText(slugs) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const div = document.createElement('div');
       div.innerHTML = await response.text();
-      const text = div.textContent.replace(/\n{3,}/g, '\n\n').trim();
+      const text = stripStaleAnalystCitations(
+        div.textContent.replace(/\n{3,}/g, '\n\n').trim(),
+      );
       if (!text) throw new Error('empty authored content');
       return { slug, text };
     } catch (error) {

@@ -24,8 +24,8 @@ const ASSESSMENT_POLICY = [
     text: 'Each dimension explains why it has this rating and not one higher or lower, with customer-specific criteria, evidence, unknowns and what would move the rating. A dimension without customer-specific evidence is rated 3 with Low confidence and marked as having no evidence yet; say exactly what to find out. Explain the actual reasons for each dimension. Do not repeat "what matters/how Adobe should respond" or action templates in every dimension. The executive headline is a short solution-and-customer title of about 6-10 words, for example "Unified CMS and DAM for Acme Bank" or "Customer journey orchestration for Acme"; adapt the scope to the selected solutions, because these are examples, not defaults. Never put fit judgments, risk statements, evidence caveats or approval/discovery instructions in the title. Put the fit conclusion in executive.summary, caveats in executive.conditions and one best next action in executive.nextAction. Keep one acceptance-gate register for the genuinely open items, refer to gates by ID instead of repeating lists, and make sure every cited gate exists. Supporting Markdown must not duplicate the structured matrices.',
   },
   {
-    title: 'Competitors',
-    text: 'Mark each competitor as incumbent (the customer\'s current vendor for this scope), named (named by the customer in its documents or conversations) or typical (a common alternative the customer has not named). A vendor list in an evaluation template is not proof of an active bid or ranking. Explain where Adobe wins or loses against THIS customer\'s requirements, using the competitive knowledge provided. Do not claim competitor prices or weaknesses without evidence. Blank scorecards and prices are unknown, not zero.',
+    title: 'Competitors and analyst recency',
+    text: 'Mark each competitor as incumbent (the customer\'s current vendor for this scope), named (named by the customer in its documents or conversations) or typical (a common alternative the customer has not named). A vendor list in an evaluation template is not proof of an active bid or ranking. Explain where Adobe wins or loses against THIS customer\'s requirements, using the competitive knowledge provided. Do not claim competitor prices or weaknesses without evidence. Blank scorecards and prices are unknown, not zero. For analyst evidence (Gartner Magic Quadrant, Forrester Wave, IDC MarketScape), cite ONLY the latest editions published within the last 24 months (2025 or newer). NEVER cite historical or outdated reports (such as 2015, 2022, or 2023 evaluations) as market evidence—even if an older citation appears in background text. If no current 2025+ analyst evaluation exists for a product, omit analyst citations and rely on current official documentation and verified requirement fit.',
   },
   {
     title: 'AI and agentic upside',
@@ -136,4 +136,26 @@ export function separatePolicy(skills = '') {
   const before = skills.slice(0, index).trimEnd();
   const after = skills.slice(index + policy.length).trimStart();
   return { policy, knowledge: [before, after].filter(Boolean).join('\n\n') };
+}
+
+const ANALYST_FIRM_RE = /\b(?:Gartner|Forrester|IDC|Magic Quadrant|Critical Capabilities|Forrester Wave|MarketScape)\b/i;
+const YEAR_RE = /\b(19\d{2}|20\d{2})\b/g;
+
+/**
+ * Strips lines/clauses referencing analyst reports older than minYear (default 2025)
+ * so historical reports (e.g. 2015, 2022, 2023) never leak into assessments.
+ */
+export function stripStaleAnalystCitations(text = '', minYear = 2025) {
+  if (!text) return '';
+  return String(text)
+    .split('\n')
+    .filter((line) => {
+      if (!ANALYST_FIRM_RE.test(line)) return true;
+      const years = [...line.matchAll(YEAR_RE)].map((m) => Number(m[1]));
+      if (!years.length) return true;
+      return years.some((y) => y >= minYear);
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateAssessment } from '../scripts/nash-assessment-workflow.js';
+import { stripStaleAnalystCitations } from '../scripts/nash-assessment-guidance.js';
 import {
   DOC_URL, draftedRequirements, fitResponse, responseText, rubricCore, sourceRequirements,
 } from './fixtures/nash-assessment.fixture.js';
+
+test('stripStaleAnalystCitations removes pre-2025 analyst citations and preserves 2025+ ones', () => {
+  const input = [
+    'Gartner Magic Quadrant for Digital Commerce, 2025',
+    'Forrester Wave: Data Management Platforms, Q4 2015',
+    'Forrester Wave: B2C Commerce Solutions, Q2 2022',
+    'Forrester Wave: Omnichannel Demand-Side Platforms, Q3 2023',
+    'Gartner Magic Quadrant for Digital Experience Platforms, 2026',
+    'Normal product capability line from 2020 without analyst claim',
+  ].join('\n');
+  const out = stripStaleAnalystCitations(input);
+  assert.match(out, /Digital Commerce, 2025/);
+  assert.match(out, /Digital Experience Platforms, 2026/);
+  assert.match(out, /Normal product capability line/);
+  assert.doesNotMatch(out, /Q4 2015/);
+  assert.doesNotMatch(out, /Q2 2022/);
+  assert.doesNotMatch(out, /Q3 2023/);
+});
 
 const BATCH_MARKER = '=== SOURCE ROWS (draft = answer already prepared in the customer\'s workbook) ===\n';
 
