@@ -1,44 +1,75 @@
 .interview-questions {
-  max-width: 880px;
-  margin: 24px auto;
-  background: var(--white, #fff);
-  border: 1px solid var(--border, #e5e6ea);
-  border-radius: 10px;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 680px);
+  justify-content: center;
+  gap: 64px;
+  max-width: 1100px;
+  padding: 28px 32px 72px;
+  margin: 0 auto;
+  border: 0;
+  background: transparent;
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
+}
+
+.interview-questions .interview-questions-inner {
+  grid-column: 2;
+  min-width: 0;
+  scroll-margin-top: 84px;
 }
 
 .interview-questions .interview-questions-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 12px 16px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ink, #111318);
-  background: var(--surface, #f8f8fa);
-  border-bottom: 1px solid var(--border, #e5e6ea);
-}
-
-.interview-questions .interview-questions-title svg {
-  flex-shrink: 0;
-  color: var(--red, #eb1000);
-}
-
-.interview-questions ul {
-  margin: 0;
   padding: 0;
+  margin: 0 0 22px;
+  background: transparent;
+  color: var(--ink, #141413);
+  font: 500 26px/1.24 var(--serif, Georgia, serif);
+  letter-spacing: -0.015em;
+}
+
+.interview-questions .interview-questions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
   list-style: none;
 }
 
-.interview-questions li {
-  padding: 11px 16px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink-70, #4a4d55);
-  border-bottom: 1px solid var(--ink-08, #f4f4f6);
+.interview-questions .interview-questions-item {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: baseline;
+  gap: 12px;
 }
 
-.interview-questions li:last-child {
-  border-bottom: none;
+.interview-questions .interview-questions-num {
+  color: var(--ink-40, #6b6963);
+  font: 500 12.5px/1.5 var(--mono, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.interview-questions .interview-questions-text {
+  color: var(--ink-70, #4b4a45);
+  font: 400 15.5px/1.7 var(--sans, 'Adobe Clean', system-ui, sans-serif);
+}
+
+@media (width < 920px) {
+  .interview-questions {
+    grid-template-columns: minmax(0, 680px);
+    gap: 0;
+  }
+
+  .interview-questions .interview-questions-inner {
+    grid-column: 1;
+  }
+}
+
+@media (width < 640px) {
+  .interview-questions {
+    padding: 20px 18px 56px;
+  }
+
+  .interview-questions .interview-questions-title {
+    font-size: 22px;
+  }
 }

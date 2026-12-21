@@ -1058,6 +1058,16 @@ function wireEditorial(block) {
     onTabChange: () => {
       assessmentWorkspaceFor(block)?.refresh();
     },
+    onRename: (nextName, notify) => {
+      if (!current || current.published) return;
+      current.assessmentName = nextName;
+      current.updatedAt = Date.now();
+      persist(current);
+      if (current.publishedSlug || current.reportMarkdown) {
+        publishAutomatically(block);
+      }
+      notify('Assessment renamed');
+    },
   });
 }
 

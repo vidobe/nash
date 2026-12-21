@@ -10,6 +10,7 @@ import { assessmentScore } from '../../scripts/nash-scoring.js';
 import { ratingsWithoutEvidence, verdictForScore } from '../../scripts/nash-rubric.js';
 import { isCustomerShareableUrl } from '../../scripts/nash-assessment-contract.js';
 import { referenceKind, solutionSelection } from '../../scripts/nash-assessment-view.js';
+import { assessmentTitle } from '../../scripts/da-doc.js';
 
 export const EDITORIAL_TABS = [
   {
@@ -153,6 +154,8 @@ export function editorialThemeToggleHtml() {
 
 function renderHeroHtml(assessment, view) {
   const company = assessment.company || view.meta?.company || 'Qualification Report';
+  const assessName = assessmentTitle(assessment);
+  const canRename = !assessment.published;
   const score = assessmentScore(assessment);
   const verdict = assessment.verdict
     || view.meta?.verdict
@@ -206,6 +209,12 @@ function renderHeroHtml(assessment, view) {
     </div>
 
     <h1 class="nash-ed-hero__title nash-session-assess-title">${escapeHtml(company)}</h1>
+    <div class="nash-ed-hero__assessment-name">
+      <span class="nash-ed-hero__assessment-label${canRename ? ' is-editable' : ''}" data-ed-assessment-name${canRename ? ' title="Click to rename assessment"' : ''}>${escapeHtml(assessName)}</span>
+      ${canRename ? `<button type="button" class="nash-ed-hero__rename-btn" data-ed-rename aria-label="Rename assessment" title="Rename assessment">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 113 3L7 19l-4 1 1-4Z"/></svg>
+      </button>` : ''}
+    </div>
     <p class="nash-ed-hero__standfirst">
       <strong>${escapeHtml(headline)}${/[.!?]$/.test(headline) ? '' : '.'}</strong>
       ${archHeadline ? ` ${escapeHtml(archHeadline)}` : ''}
@@ -917,6 +926,7 @@ export function wireEditorialReport(block, {
   onShareAction = () => {},
   onTeamAction = () => {},
   onTabChange = () => {},
+  onRename = null,
 } = {}) {
   const report = block?.querySelector('.nash-ed-report');
   if (!report || report.dataset.edWired === 'true') return;
@@ -938,6 +948,28 @@ export function wireEditorialReport(block, {
   const compactPct = report.querySelector('.nash-ed-compact-progress__pct');
   const toastEl = report.querySelector('.nash-ed-toast');
   const fitLabel = report.dataset.fitLabel || '';
+
+  let pinnedTreeId = '';
+  let pinnedTreeUntil = 0;
+  const setActiveTreeId = (id) => {
+    const links = [...(railTree?.querySelectorAll('[data-tree-target]') || [])];
+    links.forEach((l) => l.classList.toggle('is-active', l.dataset.treeTarget === id));
+    const compactLinks = [...(compactMenu?.querySelectorAll('[data-tree-target]') || [])];
+    compactLinks.forEach((l) => l.classList.toggle('is-active', l.dataset.treeTarget === id));
+    const activeLink = links.find((l) => l.dataset.treeTarget === id);
+    if (compactLabel && activeLink) {
+      const textNode = activeLink.querySelector('.nash-ed-rail__link-main');
+      compactLabel.textContent = textNode
+        ? textNode.textContent.replace(/^\s*└\s*/, '').trim()
+        : activeLink.textContent.trim();
+    }
+  };
+  const clearTreePin = () => {
+    pinnedTreeId = '';
+    pinnedTreeUntil = 0;
+  };
+  (scrollHost || window).addEventListener('wheel', clearTreePin, { passive: true, signal });
+  (scrollHost || window).addEventListener('touchmove', clearTreePin, { passive: true, signal });
 
   let toastTimer = null;
   const showToast = (msg) => {
@@ -994,22 +1026,20 @@ export function wireEditorialReport(block, {
     const links = [...(railTree?.querySelectorAll('[data-tree-target]') || [])];
     if (!links.length) return;
     let currentId = links[0].dataset.treeTarget;
-    links.forEach((link) => {
-      const target = report.querySelector(`#${CSS.escape(link.dataset.treeTarget)}`);
-      if (target && target.getBoundingClientRect().top <= offsetTop + 150) {
-        currentId = link.dataset.treeTarget;
-      }
-    });
-    links.forEach((l) => l.classList.toggle('is-active', l.dataset.treeTarget === currentId));
-    const compactLinks = [...(compactMenu?.querySelectorAll('[data-tree-target]') || [])];
-    compactLinks.forEach((l) => l.classList.toggle('is-active', l.dataset.treeTarget === currentId));
-    const activeLink = links.find((l) => l.dataset.treeTarget === currentId);
-    if (compactLabel && activeLink) {
-      const textNode = activeLink.querySelector('.nash-ed-rail__link-main');
-      compactLabel.textContent = textNode
-        ? textNode.textContent.replace(/^\s*└\s*/, '').trim()
-        : activeLink.textContent.trim();
+    if (pinnedTreeId && Date.now() < pinnedTreeUntil
+      && links.some((l) => l.dataset.treeTarget === pinnedTreeId)) {
+      currentId = pinnedTreeId;
+    } else if (max > 1 && top >= max - 6) {
+      currentId = links[links.length - 1].dataset.treeTarget;
+    } else {
+      links.forEach((link) => {
+        const target = report.querySelector(`#${CSS.escape(link.dataset.treeTarget)}`);
+        if (target && target.getBoundingClientRect().top <= offsetTop + 150) {
+          currentId = link.dataset.treeTarget;
+        }
+      });
     }
+    setActiveTreeId(currentId);
   };
 
   const flashElement = (el) => {
@@ -1140,8 +1170,62 @@ export function wireEditorialReport(block, {
     if (treeLink) {
       event.preventDefault();
       if (compactTree) compactTree.open = false;
-      const target = report.querySelector(`#${CSS.escape(treeLink.dataset.treeTarget)}`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetId = treeLink.dataset.treeTarget;
+      const target = report.querySelector(`#${CSS.escape(targetId)}`);
+      pinnedTreeId = targetId;
+      pinnedTreeUntil = Date.now() + 900;
+      setActiveTreeId(targetId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.classList.remove('is-highlighted');
+        // eslint-disable-next-line no-unused-expressions
+        target.offsetWidth;
+        target.classList.add('is-highlighted');
+      }
+      return;
+    }
+    const renameTrigger = event.target.closest('[data-ed-rename], [data-ed-assessment-name].is-editable');
+    if (renameTrigger && onRename) {
+      const row = report.querySelector('.nash-ed-hero__assessment-name');
+      const label = row?.querySelector('[data-ed-assessment-name]');
+      if (!row || !label || row.querySelector('.nash-ed-hero__rename-input')) return;
+      const currentName = label.textContent.trim();
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'nash-ed-hero__rename-input';
+      input.value = currentName;
+      input.setAttribute('aria-label', 'Assessment name');
+      const btn = row.querySelector('[data-ed-rename]');
+      label.hidden = true;
+      if (btn) btn.hidden = true;
+      row.append(input);
+      input.focus();
+      input.select();
+
+      let finished = false;
+      const finish = (commit) => {
+        if (finished) return;
+        finished = true;
+        const next = input.value.trim();
+        input.remove();
+        label.hidden = false;
+        if (btn) btn.hidden = false;
+        if (commit && next && next !== currentName) {
+          label.textContent = next;
+          onRename(next, showToast);
+        }
+      };
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(false);
+        }
+      });
+      input.addEventListener('blur', () => finish(true));
       return;
     }
     const shareBtn = event.target.closest('[data-ed-share]');

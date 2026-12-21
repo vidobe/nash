@@ -13,58 +13,79 @@ import { solutionGuidance } from '../../scripts/nash-assessment-guidance.js';
  * @param {Element} block
  */
 
-const SVG = 'width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"';
-const SECTION_ICONS = {
-  'Scoring Dimensions': `<svg ${SVG}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-  'Products Covered': `<svg ${SVG}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
-  'Deployment Models': `<svg ${SVG}><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>`,
-  'Key Signals': `<svg ${SVG}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
-  'Red Flags': `<svg ${SVG}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>`,
-  'Competitive Alternatives': `<svg ${SVG}><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>`,
-  'Analyst Competitive Evidence': `<svg ${SVG}><path d="M3 3v18h18"/><path d="M7 16l4-5 4 3 5-7"/></svg>`,
-};
+function slugify(text, index) {
+  const base = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `section-${index}-${base || 'item'}`;
+}
 
-const DEFAULT_ICON = `<svg ${SVG}><circle cx="12" cy="12" r="10"/></svg>`;
-
-function buildSection(title, rows) {
-  const icon = SECTION_ICONS[title] || DEFAULT_ICON;
+function buildSection(title, rows, index, id) {
   return `
-    <div class="nash-config-section">
-      <h2 class="nash-config-section-title">${icon}${title}</h2>
-      <div class="nash-config-rows">
+    <section class="nash-config-section" id="${id}">
+      <h2 class="nash-config-section-title">${index}. ${title}</h2>
+      <div class="nash-config-entries">
         ${rows.map(([key, val]) => `
-          <div class="nash-config-row">
-            <dt class="nash-config-key">${key}</dt>
-            <dd class="nash-config-val">${val}</dd>
+          <div class="nash-config-entry">
+            <h3 class="nash-config-entry-title">${key}</h3>
+            <div class="nash-config-entry-body">${val}</div>
           </div>
         `).join('')}
       </div>
-    </div>
+    </section>
   `;
 }
 
-function guidanceSection(slug) {
-  const section = document.createElement('section');
-  section.className = 'nash-config-section nash-solution-config__guidance';
-  const heading = document.createElement('h2');
-  heading.className = 'nash-config-section-title';
-  heading.textContent = 'Shared assessment guidance';
-  const rows = document.createElement('dl');
-  rows.className = 'nash-config-rows';
-  solutionGuidance([slug]).forEach(({ title, text }) => {
-    const row = document.createElement('div');
-    row.className = 'nash-config-row';
-    const key = document.createElement('dt');
-    key.className = 'nash-config-key';
-    key.textContent = title;
-    const value = document.createElement('dd');
-    value.className = 'nash-config-val';
-    value.textContent = text;
-    row.append(key, value);
-    rows.append(row);
+function guidanceEntries(slug) {
+  return solutionGuidance([slug]).map(({ title, text }) => [title, `<p>${text}</p>`]);
+}
+
+function syncInterviewTocLink(tocList) {
+  if (!tocList || tocList.querySelector('a[href="#interview-questions"]')) return;
+  const iq = document.querySelector('#interview-questions');
+  if (!iq) return;
+  const li = document.createElement('li');
+  li.className = 'nash-config-toc-item';
+  const a = document.createElement('a');
+  a.className = 'nash-config-toc-link';
+  a.href = '#interview-questions';
+  a.textContent = 'Interview questions';
+  li.append(a);
+  tocList.append(li);
+}
+
+function attachTocSpy(tocList) {
+  const links = () => [...tocList.querySelectorAll('.nash-config-toc-link')];
+  const setActive = (id) => {
+    links().forEach((link) => {
+      link.classList.toggle('is-active', link.getAttribute('href') === `#${id}`);
+    });
+  };
+
+  if (typeof IntersectionObserver === 'undefined') return;
+  const observer = new IntersectionObserver((entries) => {
+    const visible = entries
+      .filter((e) => e.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (visible[0]?.target?.id) setActive(visible[0].target.id);
+  }, { rootMargin: '-80px 0px -65% 0px', threshold: 0 });
+
+  const observeAll = () => {
+    links().forEach((link) => {
+      const target = document.getElementById(link.getAttribute('href').slice(1));
+      if (target) observer.observe(target);
+    });
+  };
+
+  observeAll();
+  const firstId = links()[0]?.getAttribute('href')?.slice(1);
+  if (firstId) setActive(firstId);
+
+  document.addEventListener('nash:interview-questions-ready', () => {
+    syncInterviewTocLink(tocList);
+    observeAll();
   });
-  section.append(heading, rows);
-  return section;
 }
 
 export default async function decorate(block) {
@@ -76,9 +97,10 @@ export default async function decorate(block) {
   const status = metaEl('status') || 'active';
   const version = metaEl('version') || '1';
   const daPath = window.location.pathname;
+  const slug = daPath.split('/').filter(Boolean).pop()?.replace(/\.html$/, '') || '';
 
   // Parse rows: single-cell = section header, two-cell = key/value
-  const sections = [];
+  const parsedSections = [];
   let current = null;
   [...block.querySelectorAll(':scope > div')].forEach((row) => {
     const cells = [...row.querySelectorAll(':scope > div')];
@@ -86,44 +108,68 @@ export default async function decorate(block) {
     const val = cells[1]?.innerHTML.trim() || '';
     if (!val) {
       current = { title: key, rows: [] };
-      sections.push(current);
+      parsedSections.push(current);
     } else if (current) {
       current.rows.push([key, val]);
     }
   });
 
+  const sections = [
+    { title: 'Shared assessment guidance', rows: guidanceEntries(slug) },
+    ...parsedSections,
+  ].map((s, i) => ({
+    ...s,
+    index: i + 1,
+    id: slugify(s.title, i + 1),
+  }));
+
   const statusClass = status.toLowerCase() === 'active' ? 'active' : 'beta';
   const statusLabel = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 
   block.innerHTML = `
-    <div class="nash-config-header">
-      <a class="nash-config-back" href="/solutions/">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        Solutions Files
-      </a>
-      <div class="nash-config-hero">
-        <div class="nash-config-logo" aria-hidden="true">${solutionName.charAt(0)}</div>
-        <div class="nash-config-hero-text">
-          <div class="nash-config-hero-top">
-            <h1 class="nash-config-name">${solutionName}</h1>
-            <span class="nash-config-badge ${statusClass}">${statusLabel}</span>
-            <span class="nash-config-version">v${version}</span>
-          </div>
-          <p class="nash-config-desc">${description}</p>
-        </div>
+    <div class="nash-config-topbar">
+      <div class="nash-config-topbar-inner">
+        <nav class="nash-config-breadcrumb" aria-label="Breadcrumb">
+          <a class="nash-config-back" href="/solutions/">Solution Skills</a>
+          <span class="nash-config-crumb-sep" aria-hidden="true">/</span>
+          <span class="nash-config-crumb-current">${solutionName}</span>
+        </nav>
         <a class="nash-config-edit-btn" href="https://da.live/edit#/vidobe/nash${daPath}" target="_blank" rel="noopener">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Edit in DA
         </a>
       </div>
     </div>
-    <div class="nash-config-body">
-      ${sections.map((s) => buildSection(s.title, s.rows)).join('')}
+    <div class="nash-config-layout">
+      <aside class="nash-config-toc" aria-label="Contents">
+        <div class="nash-config-toc-label">Contents</div>
+        <ol class="nash-config-toc-list">
+          ${sections.map((s) => `
+            <li class="nash-config-toc-item">
+              <a class="nash-config-toc-link" href="#${s.id}">${s.index}. ${s.title}</a>
+            </li>
+          `).join('')}
+        </ol>
+      </aside>
+      <article class="nash-config-article">
+        <header class="nash-config-hero">
+          <div class="nash-config-kicker">
+            <span class="nash-config-badge ${statusClass}">${statusLabel}</span>
+            <span aria-hidden="true">&middot;</span>
+            <span class="nash-config-version">v${version}</span>
+          </div>
+          <h1 class="nash-config-name">${solutionName}</h1>
+          ${description ? `<p class="nash-config-desc">${description}</p>` : ''}
+        </header>
+        <div class="nash-config-body">
+          ${sections.map((s) => buildSection(s.title, s.rows, s.index, s.id)).join('')}
+        </div>
+      </article>
     </div>
   `;
 
-  const slug = daPath.split('/').filter(Boolean).pop()?.replace(/\.html$/, '') || '';
-  block.querySelector('.nash-config-body').prepend(guidanceSection(slug));
+  const tocList = block.querySelector('.nash-config-toc-list');
+  syncInterviewTocLink(tocList);
+  attachTocSpy(tocList);
 
   document.dispatchEvent(new CustomEvent('nash:page-title', { detail: { title: solutionName }, bubbles: true }));
 }
