@@ -276,6 +276,10 @@ async function loadLazy(doc) {
 
   await loadSections(main);
 
+  if (!onLogin && !isPublic && isAuthenticated()) {
+    import('./nash-whats-new.js').then((mod) => mod.default()).catch(() => {});
+  }
+
   const { hash } = window.location;
   const element = hash ? doc.getElementById(hash.substring(1)) : false;
   if (hash && element) element.scrollIntoView();

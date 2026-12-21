@@ -1,0 +1,172 @@
+.nash-wn-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(12 12 11 / 62%);
+  backdrop-filter: blur(4px);
+}
+
+.nash-wn-modal {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 32px 32px 28px;
+  border-radius: 14px;
+  background: var(--white, #fff);
+  color: var(--ink, #111318);
+  border: 1px solid var(--border, #e5e6ea);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 28%);
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+}
+
+.nash-wn-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-40, #9a9da6);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nash-wn-close:hover {
+  background: var(--ink-08, #f4f4f6);
+  color: var(--ink, #111318);
+}
+
+.nash-wn-eyebrow {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--red, #eb1000);
+}
+
+.nash-wn-title {
+  margin: 0 0 8px;
+  font-family: var(--serif, 'DM Serif Display', georgia, serif);
+  font-size: 32px;
+  line-height: 1.12;
+  font-weight: 400;
+  color: var(--ink, #111318);
+  letter-spacing: -0.02em;
+}
+
+.nash-wn-title em {
+  font-style: italic;
+  color: var(--red, #eb1000);
+}
+
+.nash-wn-sub {
+  margin: 0 0 22px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-70, #4a4d55);
+}
+
+.nash-wn-list {
+  list-style: none;
+  margin: 0 0 26px;
+  padding: 0;
+  border-top: 1px solid var(--border, #e5e6ea);
+}
+
+.nash-wn-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #e5e6ea);
+}
+
+.nash-wn-num {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--red, #eb1000);
+  padding-top: 3px;
+}
+
+.nash-wn-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-70, #4a4d55);
+}
+
+.nash-wn-copy strong {
+  color: var(--ink, #111318);
+  font-weight: 600;
+}
+
+.nash-wn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.nash-wn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.nash-wn-btn--primary {
+  background: var(--red, #eb1000);
+  color: #fff;
+}
+
+.nash-wn-btn--primary:hover {
+  opacity: 0.9;
+}
+
+.nash-wn-link {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-70, #4a4d55);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.nash-wn-link:hover {
+  color: var(--red, #eb1000);
+}
+
+@media (width <= 540px) {
+  .nash-wn-modal {
+    padding: 24px 20px 22px;
+  }
+
+  .nash-wn-title {
+    font-size: 26px;
+  }
+}
