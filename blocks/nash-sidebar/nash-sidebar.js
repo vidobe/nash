@@ -41,6 +41,7 @@ const SORT_KEY = 'nash-sidebar-sort';
 const SORT_DIR_KEY = 'nash-sidebar-sort-dir';
 const OPPORTUNITIES_KEY = 'nash-opportunities';
 const REMOVED_OPPORTUNITIES_KEY = 'nash-removed-opportunities';
+const RENAMED_OPPORTUNITIES_KEY = 'nash-renamed-opportunities';
 const EXPANDED_OPPORTUNITIES_KEY = 'nash-sidebar-expanded-opportunities';
 const defaultDir = (sort) => (sort === 'alpha' ? 'asc' : 'desc');
 
@@ -65,6 +66,7 @@ const ICONS = {
   arrowUp: '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="4" width="2" height="10"/><rect x="5" y="5" width="2" height="2"/><rect x="9" y="5" width="2" height="2"/><rect x="7" y="3" width="2" height="2"/></svg>',
   folderClosed: '<svg class="nash-sidebar-opportunity-folder-closed" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="3" width="5" height="1"/><rect x="1" y="4" width="1" height="9"/><rect x="7" y="4" width="1" height="1"/><rect x="8" y="5" width="6" height="1"/><rect x="14" y="6" width="1" height="7"/><rect x="2" y="13" width="12" height="1"/></svg>',
   folderOpen: '<svg class="nash-sidebar-opportunity-folder-open" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="3" width="5" height="1"/><rect x="1" y="4" width="1" height="9"/><rect x="7" y="4" width="1" height="1"/><rect x="8" y="5" width="5" height="1"/><rect x="13" y="6" width="1" height="1"/><rect x="3" y="7" width="12" height="1"/><rect x="2" y="8" width="1" height="5"/><rect x="14" y="8" width="1" height="5"/><rect x="2" y="13" width="12" height="1"/></svg>',
+  edit: '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.7a1.5 1.5 0 0 1 2.1 2.1L5.6 12.6 2.5 13.5l.9-3.1 7.9-7.7Z"/></svg>',
   trash: '<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="2" width="6" height="2"/><rect x="2" y="4" width="12" height="2"/><rect x="4" y="6" width="2" height="8"/><rect x="10" y="6" width="2" height="8"/><rect x="7" y="6" width="2" height="6"/><rect x="4" y="12" width="8" height="2"/></svg>',
 };
 
@@ -94,6 +96,7 @@ function statusClass(s) {
 function buildAssessItems(reports) {
   const currentUser = (getUserInfo()?.email || '').toLowerCase();
   const removedOpportunities = storedRemovedOpportunities();
+  const renamedOpportunities = storedRenamedOpportunities();
   const localPublishedSlugs = new Set();
   const localLegacySlugs = new Set();
 
@@ -105,10 +108,14 @@ function buildAssessItems(reports) {
     .map((a) => {
       if (a.publishedSlug) localPublishedSlugs.add(a.publishedSlug);
       else localLegacySlugs.add(slugify(a.dr || a.opportunity || a.company));
-      const opportunity = a.opportunity || a.company || '';
+      const opportunity = resolveOpportunityName(
+        a.opportunity || a.company || '',
+        removedOpportunities,
+        renamedOpportunities,
+      );
       return {
         name: assessmentTitle(a),
-        opportunity: removedOpportunities.has(opportunity.toLowerCase()) ? 'Unassigned' : opportunity,
+        opportunity,
         href: `/indextest?a=${encodeURIComponent(a.id)}`,
         key: `/indextest?a=${encodeURIComponent(a.id)}`,
         status: a.status,
@@ -131,7 +138,11 @@ function buildAssessItems(reports) {
       return !localPublishedSlugs.has(slug) && !localLegacySlugs.has(slug);
     })
     .map((r) => {
-      const opportunity = r.opportunity || cleanTitle(r.title);
+      const opportunity = resolveOpportunityName(
+        r.opportunity || cleanTitle(r.title),
+        removedOpportunities,
+        renamedOpportunities,
+      );
       const slug = (r.path || '').split('/').pop();
       return {
         name: assessmentTitle({
@@ -139,7 +150,7 @@ function buildAssessItems(reports) {
           company: cleanTitle(r.title),
           solutionNames: r.solutionnames || '',
         }),
-        opportunity: removedOpportunities.has(opportunity.toLowerCase()) ? 'Unassigned' : opportunity,
+        opportunity,
         href: r.path || '#',
         key: r.path || '#',
         status: r.status,
@@ -214,6 +225,30 @@ function storedRemovedOpportunities() {
   }
 }
 
+function storedRenamedOpportunities() {
+  try {
+    const value = JSON.parse(localStorage.getItem(RENAMED_OPPORTUNITIES_KEY) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function resolveOpportunityName(raw, removedOpportunities, renamedOpportunities) {
+  let current = String(raw || '').trim();
+  const seen = new Set();
+  while (current) {
+    const key = current.toLowerCase();
+    if (seen.has(key)) break;
+    seen.add(key);
+    const mapped = renamedOpportunities[key];
+    if (!mapped || mapped.toLowerCase() === key) break;
+    current = mapped;
+  }
+  if (!current || removedOpportunities.has(current.toLowerCase())) return 'Unassigned';
+  return current;
+}
+
 function saveOpportunity(name) {
   const names = storedOpportunities();
   if (!names.some((item) => item.toLowerCase() === name.toLowerCase())) {
@@ -223,6 +258,49 @@ function saveOpportunity(name) {
   const removed = storedRemovedOpportunities();
   removed.delete(name.toLowerCase());
   localStorage.setItem(REMOVED_OPPORTUNITIES_KEY, JSON.stringify([...removed]));
+}
+
+function renameOpportunity(oldName, newName) {
+  const from = String(oldName || '').trim();
+  const to = String(newName || '').trim();
+  if (!from || !to || from === to) return;
+  const oldKey = from.toLowerCase();
+  const newKey = to.toLowerCase();
+
+  const nextNames = [];
+  let replaced = false;
+  storedOpportunities().forEach((item) => {
+    const k = item.toLowerCase();
+    if (k === oldKey) {
+      if (!nextNames.some((n) => n.toLowerCase() === newKey)) nextNames.push(to);
+      replaced = true;
+    } else if (k !== newKey) {
+      nextNames.push(item);
+    }
+  });
+  if (!replaced && !nextNames.some((n) => n.toLowerCase() === newKey)) nextNames.unshift(to);
+  localStorage.setItem(OPPORTUNITIES_KEY, JSON.stringify(nextNames));
+
+  const renamed = storedRenamedOpportunities();
+  Object.keys(renamed).forEach((k) => {
+    if (String(renamed[k] || '').toLowerCase() === oldKey) renamed[k] = to;
+  });
+  if (oldKey !== newKey) renamed[oldKey] = to;
+  delete renamed[newKey];
+  localStorage.setItem(RENAMED_OPPORTUNITIES_KEY, JSON.stringify(renamed));
+
+  const removed = storedRemovedOpportunities();
+  removed.delete(newKey);
+  localStorage.setItem(REMOVED_OPPORTUNITIES_KEY, JSON.stringify([...removed]));
+
+  const expanded = storedExpandedOpportunities();
+  if (expanded.has(oldKey)) {
+    expanded.delete(oldKey);
+    expanded.add(newKey);
+    localStorage.setItem(EXPANDED_OPPORTUNITIES_KEY, JSON.stringify([...expanded]));
+  }
+
+  reassignOpportunity(from, to);
 }
 
 function deleteOpportunity(name) {
@@ -265,6 +343,24 @@ function isCurrentAssessment(href) {
     && target.search === window.location.search;
 }
 
+function renderAssessmentRow(item, opportunityName) {
+  const allowDelete = canDelete(item.user) && (item.isLocal || item.slug);
+  const current = isCurrentAssessment(item.href);
+  return `
+    <div class="nash-sidebar-recent-item"
+      data-assessment-id="${esc(item.id)}"
+      data-assessment-key="${esc(item.key)}"
+      data-assessment-name="${esc(item.name)}"
+      data-opportunity-name="${esc(opportunityName)}"
+      data-local-id="${item.isLocal ? esc(item.id) : ''}"
+      data-published-slug="${esc(item.slug)}"
+      data-owner="${esc(item.user || '')}"
+      data-can-delete="${allowDelete ? 'true' : 'false'}">
+      <a class="nash-sidebar-recent ${statusClass(item.status)}${current ? ' active' : ''}" href="${esc(item.href)}" title="${esc(item.name)} (Right-click for options)"${current ? ' aria-current="page"' : ''}><span class="nash-sidebar-recent-branch" aria-hidden="true">└</span><span class="nash-sidebar-recent-name">${esc(item.name)}</span></a>
+      ${allowDelete ? `<button class="nash-sidebar-recent-del" type="button" data-delete-assessment aria-label="Delete ${esc(item.name)}" title="Delete assessment">${ICONS.trash}</button>` : ''}
+    </div>`;
+}
+
 function assessmentsHtml(reports) {
   const sort = localStorage.getItem(SORT_KEY) || 'date';
   const dir = localStorage.getItem(SORT_DIR_KEY) || defaultDir(sort);
@@ -280,34 +376,26 @@ function assessmentsHtml(reports) {
 
   const rows = [...groups.entries()].map(([name, assessments], groupIndex) => {
     const key = name.toLowerCase();
+    const isUnassigned = key === 'unassigned';
+    const deletableCount = assessments
+      .filter((item) => canDelete(item.user) && (item.isLocal || item.slug)).length;
     const containsCurrentAssessment = assessments.some((item) => isCurrentAssessment(item.href));
     const isExpanded = expandedOpportunities.has(key)
       || containsCurrentAssessment
       || (!hasSavedExpansion && groupIndex === 0);
     return `
-    <div class="nash-sidebar-opportunity${isExpanded ? ' expanded' : ''}" data-opportunity="${esc(key)}">
+    <div class="nash-sidebar-opportunity${isExpanded ? ' expanded' : ''}" data-opportunity="${esc(key)}" data-opportunity-label="${esc(name)}">
       <div class="nash-sidebar-opportunity-row">
         <button class="nash-sidebar-opportunity-toggle" type="button" aria-expanded="${isExpanded}">
           <span class="nash-sidebar-opportunity-folder" aria-hidden="true">${ICONS.folderClosed}${ICONS.folderOpen}</span>
           <span class="nash-sidebar-opportunity-name">${esc(name)}</span>
         </button>
         <button class="nash-sidebar-opportunity-add" type="button" data-new-assessment="${esc(name)}" aria-label="New assessment for ${esc(name)}" title="New assessment">+</button>
-        ${key === 'unassigned' ? '' : `<button class="nash-sidebar-opportunity-delete" type="button" data-delete-opportunity="${esc(name)}" aria-label="Delete opportunity ${esc(name)}" title="Delete opportunity">${ICONS.trash}</button>`}
+        ${isUnassigned ? '' : `<button class="nash-sidebar-opportunity-edit" type="button" data-edit-opportunity="${esc(name)}" aria-label="Rename opportunity ${esc(name)}" title="Rename opportunity">${ICONS.edit}</button>`}
+        ${!isUnassigned || deletableCount > 0 ? `<button class="nash-sidebar-opportunity-delete" type="button" data-delete-opportunity="${esc(name)}" aria-label="${isUnassigned ? 'Delete unassigned assessments' : `Delete opportunity ${esc(name)}`}" title="${isUnassigned ? 'Delete unassigned assessments' : 'Delete opportunity'}">${ICONS.trash}</button>` : ''}
       </div>
       <div class="nash-sidebar-opportunity-assessments">
-        ${assessments.length ? assessments.map((item) => `
-          <div class="nash-sidebar-recent-item"
-            data-assessment-id="${esc(item.id)}"
-            data-assessment-key="${esc(item.key)}"
-            data-assessment-name="${esc(item.name)}"
-            data-opportunity-name="${esc(name)}"
-            data-local-id="${item.isLocal ? esc(item.id) : ''}"
-            data-published-slug="${esc(item.slug)}"
-            data-owner="${esc(item.user || '')}"
-            data-can-delete="${canDelete(item.user) && (item.isLocal || item.slug) ? 'true' : 'false'}">
-            <a class="nash-sidebar-recent ${statusClass(item.status)}${isCurrentAssessment(item.href) ? ' active' : ''}" href="${esc(item.href)}" title="${esc(item.name)} (Right-click for options)"${isCurrentAssessment(item.href) ? ' aria-current="page"' : ''}><span class="nash-sidebar-recent-branch" aria-hidden="true">└</span><span class="nash-sidebar-recent-name">${esc(item.name)}</span></a>
-          </div>
-        `).join('') : '<span class="nash-sidebar-opportunity-empty">No assessments yet</span>'}
+        ${assessments.length ? assessments.map((item) => renderAssessmentRow(item, name)).join('') : '<span class="nash-sidebar-opportunity-empty">No assessments yet</span>'}
       </div>
     </div>`;
   }).join('');
@@ -410,45 +498,56 @@ function renderNav(block, reportCount) {
             Usage
           </a>
         ` : ''}
+        <div class="nash-sidebar-feedback">
+          <button class="nash-sidebar-menuitem nash-sidebar-feedback-btn" type="button" role="menuitem" aria-expanded="false">
+            ${ICONS.message}
+            <span>Send feedback</span>
+          </button>
+          <form class="nash-sidebar-feedback-form" hidden>
+            <textarea class="nash-sidebar-feedback-input" rows="3" placeholder="Share a comment, idea, or bug…" aria-label="Your feedback"></textarea>
+            <div class="nash-sidebar-feedback-actions">
+              <button type="button" class="nash-sidebar-feedback-cancel">Cancel</button>
+              <button type="submit" class="nash-sidebar-feedback-send">Send</button>
+            </div>
+            <p class="nash-sidebar-feedback-msg" hidden></p>
+          </form>
+        </div>
         <hr class="nash-sidebar-menudivider"/>
         <button class="nash-sidebar-menuitem nash-sidebar-logout" type="button" role="menuitem">
           ${ICONS.logout}
           Log out
         </button>
       </div>
-      <div class="nash-sidebar-feedback">
-        <button class="nash-sidebar-feedback-btn" type="button" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Send feedback</span>
-        </button>
-        <form class="nash-sidebar-feedback-form" hidden>
-          <textarea class="nash-sidebar-feedback-input" rows="3" placeholder="Share a comment, idea, or bug…" aria-label="Your feedback"></textarea>
-          <div class="nash-sidebar-feedback-actions">
-            <button type="button" class="nash-sidebar-feedback-cancel">Cancel</button>
-            <button type="submit" class="nash-sidebar-feedback-send">Send</button>
-          </div>
-          <p class="nash-sidebar-feedback-msg" hidden></p>
-        </form>
-      </div>
       <div class="nash-sidebar-user" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" aria-label="User menu">
         <div class="nash-sidebar-user-av" aria-hidden="true">${esc(u.initials)}</div>
-        <div>
-          <div class="nash-sidebar-user-name">${esc(u.name)}</div>
-          <div class="nash-sidebar-user-email">${esc(u.email)}</div>
-        </div>
+        <div class="nash-sidebar-user-name">${esc(u.name)}</div>
       </div>
     </div>
     <dialog class="nash-sidebar-opportunity-dialog">
       <form method="dialog" class="nash-sidebar-opportunity-form">
         <button class="nash-sidebar-dialog-close" type="button" aria-label="Close">×</button>
         <span class="nash-sidebar-dialog-kicker">New opportunity</span>
-        <h2>Name this opportunity</h2>
-        <p>Assessments created later will stay grouped under this customer opportunity.</p>
+        <h2 class="nash-sidebar-dialog-heading">Name this opportunity</h2>
+        <p class="nash-sidebar-dialog-desc">Assessments created later will stay grouped under this customer opportunity.</p>
         <label>Opportunity name
           <input name="opportunity" type="text" required placeholder="e.g. Acme digital platform" autocomplete="organization"/>
         </label>
         <button class="nash-sidebar-dialog-create" value="create" type="submit" disabled>Create opportunity</button>
       </form>
+    </dialog>
+    <dialog class="nash-sidebar-delete-dialog">
+      <div class="nash-sidebar-opportunity-form nash-sidebar-delete-form">
+        <button class="nash-sidebar-dialog-close nash-sidebar-delete-close" type="button" aria-label="Close">×</button>
+        <span class="nash-sidebar-dialog-kicker nash-sidebar-delete-kicker">Delete opportunity</span>
+        <h2 class="nash-sidebar-delete-title">Delete opportunity?</h2>
+        <p class="nash-sidebar-delete-desc"></p>
+        <p class="nash-sidebar-delete-error" hidden></p>
+        <div class="nash-sidebar-delete-actions">
+          <button type="button" class="nash-sidebar-delete-btn is-danger" data-delete-choice="delete-all">Delete opportunity &amp; all assessments</button>
+          <button type="button" class="nash-sidebar-delete-btn is-secondary" data-delete-choice="move">Move assessments to Unassigned</button>
+          <button type="button" class="nash-sidebar-delete-btn is-ghost" data-delete-choice="cancel">Cancel</button>
+        </div>
+      </div>
     </dialog>
   `;
 }
@@ -525,6 +624,10 @@ function setupUserMenu(block) {
     const open = menu.hidden;
     menu.hidden = !open;
     user.setAttribute('aria-expanded', String(open));
+  });
+
+  menu.addEventListener('click', (e) => {
+    e.stopPropagation();
   });
 
   document.addEventListener('click', close);
@@ -653,20 +756,46 @@ export default async function decorate(block) {
   const opportunityDialog = block.querySelector('.nash-sidebar-opportunity-dialog');
   const opportunityForm = block.querySelector('.nash-sidebar-opportunity-form');
   const opportunityInput = opportunityForm?.elements.opportunity;
+  const opportunityKicker = opportunityDialog?.querySelector('.nash-sidebar-dialog-kicker');
+  const opportunityHeading = opportunityDialog?.querySelector('.nash-sidebar-dialog-heading');
+  const opportunityDesc = opportunityDialog?.querySelector('.nash-sidebar-dialog-desc');
   const createOpportunityButton = block.querySelector('.nash-sidebar-dialog-create');
-  const openOpportunityDialog = () => {
-    if (!opportunityDialog) return;
-    opportunityForm?.reset();
-    if (createOpportunityButton) createOpportunityButton.disabled = true;
-    opportunityDialog.showModal();
-    window.setTimeout(() => opportunityInput?.focus(), 0);
+  let editingOpportunity = '';
+
+  const syncOpportunitySubmit = () => {
+    if (!createOpportunityButton || !opportunityInput) return;
+    const val = opportunityInput.value.trim();
+    createOpportunityButton.disabled = !val || (editingOpportunity && val === editingOpportunity);
   };
-  document.addEventListener('nash:create-opportunity', openOpportunityDialog);
-  opportunityInput?.addEventListener('input', () => {
-    if (createOpportunityButton) createOpportunityButton.disabled = !opportunityInput.value.trim();
-  });
-  block.querySelector('.nash-sidebar-dialog-close')?.addEventListener('click', () => {
-    opportunityDialog?.close();
+
+  const openOpportunityDialog = (existingName = '') => {
+    if (!opportunityDialog) return;
+    editingOpportunity = typeof existingName === 'string' ? existingName.trim() : '';
+    opportunityForm?.reset();
+    if (editingOpportunity) {
+      if (opportunityKicker) opportunityKicker.textContent = 'Edit opportunity';
+      if (opportunityHeading) opportunityHeading.textContent = 'Rename opportunity';
+      if (opportunityDesc) opportunityDesc.textContent = 'Assessments in this folder will stay grouped under the new name.';
+      if (createOpportunityButton) createOpportunityButton.textContent = 'Save name';
+      if (opportunityInput) opportunityInput.value = editingOpportunity;
+    } else {
+      if (opportunityKicker) opportunityKicker.textContent = 'New opportunity';
+      if (opportunityHeading) opportunityHeading.textContent = 'Name this opportunity';
+      if (opportunityDesc) opportunityDesc.textContent = 'Assessments created later will stay grouped under this customer opportunity.';
+      if (createOpportunityButton) createOpportunityButton.textContent = 'Create opportunity';
+    }
+    syncOpportunitySubmit();
+    opportunityDialog.showModal();
+    window.setTimeout(() => {
+      opportunityInput?.focus();
+      if (editingOpportunity) opportunityInput?.select();
+    }, 0);
+  };
+  document.addEventListener('nash:create-opportunity', () => openOpportunityDialog());
+  opportunityInput?.addEventListener('input', syncOpportunitySubmit);
+  opportunityDialog?.querySelector('.nash-sidebar-dialog-close')?.addEventListener('click', () => {
+    editingOpportunity = '';
+    opportunityDialog.close();
   });
   opportunityForm?.addEventListener('submit', (event) => {
     if (event.submitter?.value !== 'create') return;
@@ -675,8 +804,180 @@ export default async function decorate(block) {
       event.preventDefault();
       return;
     }
-    saveOpportunity(name);
+    if (editingOpportunity) {
+      renameOpportunity(editingOpportunity, name);
+      editingOpportunity = '';
+    } else {
+      saveOpportunity(name);
+    }
     refreshAssess();
+    document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
+  });
+
+  const deleteDialog = block.querySelector('.nash-sidebar-delete-dialog');
+  const deleteKicker = deleteDialog?.querySelector('.nash-sidebar-delete-kicker');
+  const deleteTitle = deleteDialog?.querySelector('.nash-sidebar-delete-title');
+  const deleteDesc = deleteDialog?.querySelector('.nash-sidebar-delete-desc');
+  const deleteError = deleteDialog?.querySelector('.nash-sidebar-delete-error');
+  const deleteMoveBtn = deleteDialog?.querySelector('[data-delete-choice="move"]');
+  const deleteAllBtn = deleteDialog?.querySelector('[data-delete-choice="delete-all"]');
+  const deleteCancelBtn = deleteDialog?.querySelector('[data-delete-choice="cancel"]');
+  let pendingDelete = null;
+
+  const setDeleteDialogBusy = (busy) => {
+    [deleteMoveBtn, deleteAllBtn, deleteCancelBtn].forEach((b) => {
+      if (b) b.disabled = busy;
+    });
+  };
+
+  const closeDeleteDialog = () => {
+    pendingDelete = null;
+    setDeleteDialogBusy(false);
+    if (deleteError) {
+      deleteError.textContent = '';
+      deleteError.hidden = true;
+    }
+    deleteDialog?.close();
+  };
+
+  const openDeleteOpportunityDialog = (name, oppEl) => {
+    if (!deleteDialog) return;
+    const items = [...(oppEl?.querySelectorAll('.nash-sidebar-recent-item') || [])];
+    const deletable = items.filter((it) => it.dataset.canDelete === 'true');
+    const isUnassigned = name.toLowerCase() === 'unassigned';
+    const total = items.length;
+    const delCount = deletable.length;
+    const plural = (n) => (n === 1 ? 'assessment' : 'assessments');
+
+    pendingDelete = {
+      name, isUnassigned, items, deletable,
+    };
+    setDeleteDialogBusy(false);
+    if (deleteError) {
+      deleteError.textContent = '';
+      deleteError.hidden = true;
+    }
+
+    if (isUnassigned) {
+      if (deleteKicker) deleteKicker.textContent = 'Clear unassigned';
+      if (deleteTitle) deleteTitle.textContent = 'Delete unassigned assessments?';
+      if (deleteDesc) {
+        deleteDesc.textContent = delCount < total
+          ? `This will permanently delete ${delCount} of ${total} unassigned ${plural(total)} you can remove. This can’t be undone.`
+          : `This will permanently delete all ${delCount} unassigned ${plural(delCount)}. This can’t be undone.`;
+      }
+      if (deleteMoveBtn) deleteMoveBtn.hidden = true;
+      if (deleteAllBtn) {
+        deleteAllBtn.hidden = false;
+        deleteAllBtn.disabled = delCount === 0;
+        deleteAllBtn.textContent = `Delete ${delCount} ${plural(delCount)}`;
+      }
+    } else if (total === 0) {
+      if (deleteKicker) deleteKicker.textContent = 'Delete opportunity';
+      if (deleteTitle) deleteTitle.textContent = `Delete "${name}"?`;
+      if (deleteDesc) deleteDesc.textContent = 'This opportunity has no assessments inside it.';
+      if (deleteMoveBtn) deleteMoveBtn.hidden = true;
+      if (deleteAllBtn) {
+        deleteAllBtn.hidden = false;
+        deleteAllBtn.disabled = false;
+        deleteAllBtn.textContent = 'Delete opportunity';
+      }
+    } else {
+      if (deleteKicker) deleteKicker.textContent = 'Delete opportunity';
+      if (deleteTitle) deleteTitle.textContent = `Delete "${name}"?`;
+      if (deleteDesc) {
+        if (delCount === 0) {
+          deleteDesc.textContent = `Contains ${total} ${plural(total)} owned by colleagues. You can remove the folder and move them to Unassigned.`;
+        } else if (delCount < total) {
+          deleteDesc.textContent = `Contains ${total} ${plural(total)} (${delCount} you can delete). Choose whether to move them to Unassigned or delete the ones you own.`;
+        } else {
+          deleteDesc.textContent = `Contains ${total} ${plural(total)}. Do you want to delete all assessments inside it, or keep them in Unassigned?`;
+        }
+      }
+      if (deleteMoveBtn) {
+        deleteMoveBtn.hidden = false;
+        deleteMoveBtn.textContent = 'Move assessments to Unassigned';
+      }
+      if (deleteAllBtn) {
+        deleteAllBtn.hidden = delCount === 0;
+        deleteAllBtn.disabled = delCount === 0;
+        deleteAllBtn.textContent = `Delete opportunity & ${delCount === total ? 'all ' : ''}${delCount} ${plural(delCount)}`;
+      }
+    }
+
+    deleteDialog.showModal();
+  };
+
+  deleteDialog?.querySelector('.nash-sidebar-delete-close')?.addEventListener('click', closeDeleteDialog);
+  deleteCancelBtn?.addEventListener('click', closeDeleteDialog);
+
+  deleteMoveBtn?.addEventListener('click', () => {
+    if (!pendingDelete) return;
+    const { name } = pendingDelete;
+    deleteOpportunity(name);
+    closeDeleteDialog();
+    refreshAssess();
+    document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
+  });
+
+  deleteAllBtn?.addEventListener('click', async () => {
+    if (!pendingDelete) return;
+    const { name, isUnassigned, deletable } = pendingDelete;
+    if (deletable.length === 0) {
+      if (!isUnassigned) deleteOpportunity(name);
+      closeDeleteDialog();
+      refreshAssess();
+      document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
+      return;
+    }
+    setDeleteDialogBusy(true);
+    const origLabel = deleteAllBtn.textContent;
+    deleteAllBtn.textContent = 'Deleting…';
+    if (deleteError) {
+      deleteError.textContent = '';
+      deleteError.hidden = true;
+    }
+    let deletingCurrent = false;
+    const failures = [];
+    await deletable.reduce((chain, itemEl) => chain.then(async () => {
+      const {
+        publishedSlug: slug,
+        localId,
+        assessmentKey: key,
+        assessmentName,
+      } = itemEl.dataset;
+      if (itemEl.querySelector('.nash-sidebar-recent.active')) deletingCurrent = true;
+      try {
+        if (slug) await unpublishAssessment(slug);
+        if (localId) deleteAssessment(localId);
+        if (key) hideFromList(key);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error('Nash assessment delete failed', err);
+        failures.push(assessmentName || slug || 'assessment');
+      }
+    }), Promise.resolve());
+    if (!isUnassigned && failures.length === 0) {
+      deleteOpportunity(name);
+    }
+    if (failures.length > 0) {
+      setDeleteDialogBusy(false);
+      deleteAllBtn.textContent = origLabel;
+      if (deleteError) {
+        deleteError.textContent = `Couldn’t delete: ${failures.join(', ')}.`;
+        deleteError.hidden = false;
+      }
+      refreshAssess();
+      document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
+      return;
+    }
+    closeDeleteDialog();
+    if (deletingCurrent) {
+      window.location.href = '/';
+      return;
+    }
+    refreshAssess();
+    document.dispatchEvent(new CustomEvent('nash:overview-refresh', { bubbles: true }));
   });
 
   document.addEventListener('click', (e) => {
@@ -846,6 +1147,15 @@ export default async function decorate(block) {
       return;
     }
 
+    const deleteAssessmentBtn = e.target.closest('[data-delete-assessment]');
+    if (deleteAssessmentBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const itemEl = deleteAssessmentBtn.closest('.nash-sidebar-recent-item');
+      if (itemEl) await deleteSidebarAssessment(itemEl);
+      return;
+    }
+
     const assessmentLink = e.target.closest('.nash-sidebar-recent');
     if (assessmentLink) {
       e.preventDefault();
@@ -873,14 +1183,17 @@ export default async function decorate(block) {
       return;
     }
 
+    const editOpportunity = e.target.closest('[data-edit-opportunity]');
+    if (editOpportunity) {
+      openOpportunityDialog(editOpportunity.dataset.editOpportunity);
+      return;
+    }
+
     const removeOpportunity = e.target.closest('[data-delete-opportunity]');
     if (removeOpportunity) {
       const name = removeOpportunity.dataset.deleteOpportunity;
-      // eslint-disable-next-line no-alert
-      if (window.confirm(`Delete "${name}"? Its assessments will move to Unassigned.`)) {
-        deleteOpportunity(name);
-        refreshAssess();
-      }
+      const oppEl = removeOpportunity.closest('.nash-sidebar-opportunity');
+      openDeleteOpportunityDialog(name, oppEl);
       return;
     }
 

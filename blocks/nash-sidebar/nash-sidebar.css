@@ -139,10 +139,10 @@ html[data-theme="dark"] .nash-sidebar {
   display: block;
   padding: 0 8px;
   margin-bottom: 6px;
-  font-size: 10px;
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 11px;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-40, #6b6963);
 }
@@ -167,6 +167,7 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-create-opportunity,
 .nash-sidebar .nash-sidebar-search-opportunities,
 .nash-sidebar .nash-sidebar-opportunity-add,
+.nash-sidebar .nash-sidebar-opportunity-edit,
 .nash-sidebar .nash-sidebar-opportunity-delete {
   display: grid;
   place-items: center;
@@ -182,6 +183,7 @@ html[data-theme="dark"] .nash-sidebar {
   cursor: pointer;
 }
 
+.nash-sidebar .nash-sidebar-opportunity-edit,
 .nash-sidebar .nash-sidebar-opportunity-delete {
   width: 0;
   overflow: hidden;
@@ -190,6 +192,7 @@ html[data-theme="dark"] .nash-sidebar {
   transition: width 0.15s ease, opacity 0.15s ease;
 }
 
+.nash-sidebar .nash-sidebar-opportunity-edit:focus-visible,
 .nash-sidebar .nash-sidebar-opportunity-delete:focus-visible {
   width: 23px;
   opacity: 1;
@@ -200,23 +203,29 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-search-opportunities:hover,
 .nash-sidebar .nash-sidebar-search-opportunities.active,
 .nash-sidebar .nash-sidebar-opportunity-add:hover,
+.nash-sidebar .nash-sidebar-opportunity-edit:hover,
 .nash-sidebar .nash-sidebar-opportunity-delete:hover {
   background: var(--red-lt, #fff0ef);
   color: var(--red, #eb1000);
 }
 
-.nash-sidebar .nash-sidebar-opportunity-row:hover .nash-sidebar-opportunity-delete {
+.nash-sidebar .nash-sidebar-opportunity-row:hover .nash-sidebar-opportunity-edit,
+.nash-sidebar .nash-sidebar-opportunity-row:hover .nash-sidebar-opportunity-delete,
+.nash-sidebar .nash-sidebar-opportunity-row:focus-within .nash-sidebar-opportunity-edit,
+.nash-sidebar .nash-sidebar-opportunity-row:focus-within .nash-sidebar-opportunity-delete {
   width: 23px;
   opacity: 1;
   pointer-events: auto;
 }
 
+.nash-sidebar .nash-sidebar-opportunity-edit svg,
 .nash-sidebar .nash-sidebar-opportunity-delete svg {
   width: 13px;
   height: 13px;
 }
 
 @media (hover: none) {
+  .nash-sidebar .nash-sidebar-opportunity-edit,
   .nash-sidebar .nash-sidebar-opportunity-delete {
     width: 23px;
     opacity: 1;
@@ -262,12 +271,12 @@ html[data-theme="dark"] .nash-sidebar {
   flex: 1;
   align-items: center;
   gap: 9px;
-  padding: 7px 6px;
+  padding: 7px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: none;
   color: var(--ink-70, #4b4a45);
-  font: 500 13px var(--sans, adobe-clean, system-ui, sans-serif);
+  font: 500 13px var(--sans, 'DM Sans', system-ui, sans-serif);
   text-align: left;
   cursor: pointer;
 }
@@ -423,22 +432,20 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  padding: 8px 11px;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
   background: none;
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 11.5px;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--ink-70, #4b4a45);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .nash-sidebar .nash-sidebar-item:hover {
@@ -447,15 +454,19 @@ html[data-theme="dark"] .nash-sidebar {
 }
 
 .nash-sidebar .nash-sidebar-item.active {
-  background: var(--red-lt, rgb(220 59 43 / 10%));
-  border-color: color-mix(in srgb, var(--red, #dc3b2b) 35%, transparent);
-  color: var(--red, #dc3b2b);
+  background: none;
+  color: var(--red, #eb1000);
   font-weight: 600;
 }
 
+.nash-sidebar .nash-sidebar-item.active:hover {
+  background: var(--ink-08, #ece9de);
+  color: var(--red, #eb1000);
+}
+
 .nash-sidebar .nash-sidebar-item svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
   opacity: 0.8;
 }
@@ -466,16 +477,19 @@ html[data-theme="dark"] .nash-sidebar {
 
 .nash-sidebar .nash-sidebar-badge {
   margin-left: auto;
-  min-width: 18px;
-  padding: 2px 6px;
-  border: 1px solid var(--border, rgb(20 20 19 / 11%));
-  border-radius: 3px;
+  padding: 0 2px;
+  border: 0;
   background: transparent;
   color: var(--ink-40, #6b6963);
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 10px;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 12px;
   font-weight: 500;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nash-sidebar .nash-sidebar-item.active .nash-sidebar-badge {
+  color: var(--red, #eb1000);
 }
 
 .nash-sidebar .nash-sidebar-badge.gray {
@@ -592,48 +606,17 @@ html[data-theme="dark"] .nash-sidebar {
 /* ── Bottom area (About + user) ──────────────────────── */
 
 .nash-sidebar .nash-sidebar-bottom {
-  padding: 10px 10px 12px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
   flex-shrink: 0;
 }
 
 .nash-sidebar .nash-sidebar-feedback {
-  margin-bottom: 4px;
-}
-
-.nash-sidebar .nash-sidebar-feedback-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  color: var(--ink-40, #6b6963);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.nash-sidebar .nash-sidebar-feedback-btn:hover {
-  background: var(--ink-08, #ece9de);
-  color: var(--ink, #141413);
-}
-
-/* stylelint-disable-next-line no-descending-specificity */
-.nash-sidebar .nash-sidebar-feedback-btn svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-  color: var(--ink-40, #9a9da6);
+  margin-bottom: 0;
 }
 
 .nash-sidebar .nash-sidebar-feedback-form {
-  margin-top: 6px;
+  padding: 4px 6px 6px;
 }
 
 .nash-sidebar .nash-sidebar-feedback-input {
@@ -706,8 +689,8 @@ html[data-theme="dark"] .nash-sidebar {
   align-items: center;
   gap: 9px;
   margin-top: 2px;
-  padding: 6px 7px;
-  border-radius: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
   background: transparent;
   border: 0;
   white-space: nowrap;
@@ -722,12 +705,12 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-user-av {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 3px;
-  background: var(--red, #dc3b2b);
-  color: #faf9f5;
-  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--red, #eb1000);
+  color: #fff;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
   font-size: 9.5px;
   font-weight: 600;
   flex-shrink: 0;
@@ -735,22 +718,18 @@ html[data-theme="dark"] .nash-sidebar {
 
 .nash-sidebar .nash-sidebar-user-name {
   font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink, #111318);
   line-height: 1.2;
-}
-
-.nash-sidebar .nash-sidebar-user-email {
-  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
-  font-size: 10px;
-  color: var(--ink-40, #9a9da6);
-  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── Opportunity naming dialog ───────────────────────── */
 
-.nash-sidebar .nash-sidebar-opportunity-dialog {
+.nash-sidebar .nash-sidebar-opportunity-dialog,
+.nash-sidebar .nash-sidebar-delete-dialog {
   width: min(420px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid var(--border, #e5e6ea);
@@ -760,7 +739,8 @@ html[data-theme="dark"] .nash-sidebar {
   box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
 }
 
-.nash-sidebar .nash-sidebar-opportunity-dialog::backdrop {
+.nash-sidebar .nash-sidebar-opportunity-dialog::backdrop,
+.nash-sidebar .nash-sidebar-delete-dialog::backdrop {
   background: rgb(7 9 13 / 62%);
   backdrop-filter: blur(5px);
 }
@@ -838,6 +818,70 @@ html[data-theme="dark"] .nash-sidebar {
 .nash-sidebar .nash-sidebar-dialog-create:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.nash-sidebar .nash-sidebar-delete-error {
+  margin: -10px 0 14px;
+  color: var(--red, #eb1000);
+  font-size: 12px;
+}
+
+.nash-sidebar .nash-sidebar-delete-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-family: var(--sans, 'DM Sans', system-ui, sans-serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn[hidden] {
+  display: none;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-danger {
+  border: 0;
+  background: var(--red, #eb1000);
+  color: #fff;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-danger:hover:not(:disabled) {
+  background: #c90d00;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-secondary {
+  border: 1px solid var(--border, #e5e6ea);
+  background: var(--surface, #f8f8fa);
+  color: var(--ink, #111318);
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-secondary:hover:not(:disabled) {
+  background: var(--ink-08, #f4f4f6);
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-ghost {
+  border: 0;
+  background: none;
+  color: var(--ink-70, #4a4d55);
+  font-weight: 500;
+}
+
+.nash-sidebar .nash-sidebar-delete-btn.is-ghost:hover:not(:disabled) {
+  color: var(--ink, #111318);
 }
 
 /* ── User menu popup ─────────────────────────────────── */
@@ -969,17 +1013,17 @@ html[data-theme="dark"] .nash-sidebar {
 
 /* ── Collapsed icon rail ─────────────────────────────── */
 
+/* stylelint-disable no-descending-specificity */
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-text,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-wordmark,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-subtitle,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-badge,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-recent-section,
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-opportunities,
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user > div:not(.nash-sidebar-user-av),
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-btn span,
-body.nash-nav-collapsed .nash-sidebar .nash-sidebar-feedback-form {
+body.nash-nav-collapsed .nash-sidebar .nash-sidebar-user > div:not(.nash-sidebar-user-av) {
   display: none;
 }
+/* stylelint-enable no-descending-specificity */
 
 body.nash-nav-collapsed .nash-sidebar .nash-sidebar-head {
   flex-direction: row;

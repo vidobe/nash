@@ -46,13 +46,14 @@ export function deleteAssessment(id) {
   document.dispatchEvent(new CustomEvent('nash:assessments-changed', { bubbles: true }));
 }
 
-export function reassignOpportunity(name) {
+export function reassignOpportunity(name, nextOpportunity = 'Unassigned') {
   const target = String(name || '').trim().toLowerCase();
+  const nextName = String(nextOpportunity || '').trim() || 'Unassigned';
   if (!target) return;
   const next = listAssessments().map((assessment) => {
     const opportunity = assessment.opportunity || assessment.company || '';
     if (opportunity.trim().toLowerCase() !== target) return assessment;
-    return { ...assessment, opportunity: 'Unassigned', updatedAt: Date.now() };
+    return { ...assessment, opportunity: nextName, updatedAt: Date.now() };
   });
   try {
     localStorage.setItem(KEY, JSON.stringify(next));

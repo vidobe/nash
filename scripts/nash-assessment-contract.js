@@ -206,6 +206,18 @@ export function repairAssessmentView(view, onRepair) {
     ...repaired,
     dimensionDetails: normalizeCriteria(repaired.dimensionDetails, onRepair),
   };
+  if (!Array.isArray(repaired.publicReferences)) {
+    const rawRefs = repaired.publicReferences;
+    if (object(rawRefs)) {
+      repaired.publicReferences = [rawRefs];
+      onRepair?.({ type: 'public-reference-normalized', detail: 'publicReferences was a single object and was wrapped in an array' });
+    } else {
+      if (rawRefs !== undefined) {
+        onRepair?.({ type: 'public-reference-removed', detail: 'publicReferences was not an array and was normalized to an empty list' });
+      }
+      repaired.publicReferences = [];
+    }
+  }
   if (Array.isArray(repaired.publicReferences)) {
     const evidence = Array.isArray(repaired.evidence) ? repaired.evidence : [];
     repaired.publicReferences = repaired.publicReferences.filter((item) => {

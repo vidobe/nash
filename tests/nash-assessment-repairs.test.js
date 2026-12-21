@@ -337,3 +337,42 @@ test('a review that closes early and then sends a core update keeps that update'
     'A field sent both inside and outside coreUpdates is ambiguous',
   );
 });
+
+test('integrity review normalizes non-array publicReferences instead of failing validation', () => {
+  const requirements = sourceRequirements(2);
+  const view = applyAssessmentRubric({
+    ...rubricCore(),
+    requirements: requirements.map((source) => finalizeRequirementRow(
+      fitResponse(source, 'Configuration', 'Included'),
+      source,
+    )),
+  });
+  const baseReview = {
+    reviewedRequirementIds: view.requirements.map((row) => row.id),
+    dimensionUpdates: [],
+    requirementCorrections: [],
+  };
+
+  const nullRepairs = [];
+  const afterNull = applyAssessmentReview(
+    view,
+    JSON.stringify({ ...baseReview, coreUpdates: { publicReferences: null } }),
+    requirements,
+    new Map(),
+    { onRepair: (item) => nullRepairs.push(item) },
+  );
+  assert.deepEqual(afterNull.publicReferences, []);
+  assert.ok(nullRepairs.some((item) => item.type === 'public-reference-removed'));
+
+  const singleRef = view.publicReferences[0];
+  const objRepairs = [];
+  const afterObj = applyAssessmentReview(
+    view,
+    JSON.stringify({ ...baseReview, coreUpdates: { publicReferences: singleRef } }),
+    requirements,
+    new Map(),
+    { onRepair: (item) => objRepairs.push(item) },
+  );
+  assert.deepEqual(afterObj.publicReferences, [singleRef]);
+  assert.ok(objRepairs.some((item) => item.type === 'public-reference-normalized'));
+});
