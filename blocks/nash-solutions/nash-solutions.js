@@ -9,8 +9,8 @@ export const PILLARS = [
   {
     id: 'brand-visibility',
     name: 'Brand Visibility',
-    accent: '#0c8a5e',
-    darkAccent: '#34d399',
+    accent: '#d99a0b',
+    darkAccent: '#f5b941',
   },
   {
     id: 'customer-engagement',
@@ -21,8 +21,8 @@ export const PILLARS = [
   {
     id: 'content-supply-chain',
     name: 'Content Supply Chain',
-    accent: '#d99a0b',
-    darkAccent: '#f5b941',
+    accent: '#0c8a5e',
+    darkAccent: '#34d399',
   },
   {
     id: 'ai-orchestration',

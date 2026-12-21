@@ -182,3 +182,26 @@ test('applyAssessmentPatch updates only targeted solution and criterion while pr
   assert.equal(result.nextView.overrides[0].author, 'vgabriel@adobe.com');
   assert.equal(result.previousView.solutions[1].name, 'Dynamic Media Prime');
 });
+
+test('extractAssessmentPatch strips ```nash-patch JSON fence with trailing info-string tokens', () => {
+  const reply = [
+    'Added Dynamic Media to the recommended AEM Assets scope.',
+    '',
+    '```nash-patch JSON',
+    JSON.stringify({
+      summary: 'Add Dynamic Media to Rabobank AEM Assets scope',
+      reason: 'Per SC direction.',
+      changes: [{ label: 'Recommended architecture', detail: 'Add Dynamic Media' }],
+      patch: {
+        solutions: [{ op: 'upsert', value: { name: 'Adobe Dynamic Media', selection: 'recommended' } }],
+      },
+    }),
+    '```',
+  ].join('\n');
+
+  const { cleanMarkdown, patch } = extractAssessmentPatch(reply);
+  assert.equal(cleanMarkdown, 'Added Dynamic Media to the recommended AEM Assets scope.');
+  assert.ok(patch);
+  assert.equal(patch.summary, 'Add Dynamic Media to Rabobank AEM Assets scope');
+  assert.equal(patch.patch.solutions.length, 1);
+});

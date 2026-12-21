@@ -27,6 +27,7 @@ import {
   INTAKE_DIMENSIONS, INTAKE_VERSION, answerCounts, evidencedDimensions,
 } from '../../scripts/nash-intake.js';
 import { PILLARS, SOLUTION_PILLARS } from '../nash-solutions/nash-solutions.js';
+import { getShareCount } from '../../scripts/nash-share.js';
 
 const MOCK_REPORTS = [
   {
@@ -351,6 +352,25 @@ function pillarsForGroup(group) {
   return PILLARS.filter((pillar) => ids.has(pillar.id));
 }
 
+function hexToRgbTriplet(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (clean.length !== 6) return '154 157 166';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `${r} ${g} ${b}`;
+}
+
+function applyCardPillarGlow(card, pillars) {
+  if (!pillars.length) return;
+  const shown = pillars.slice(0, 3);
+  card.dataset.glowCount = String(shown.length);
+  shown.forEach((pillar, idx) => {
+    card.style.setProperty(`--glow-${idx + 1}`, hexToRgbTriplet(pillar.accent));
+    card.style.setProperty(`--glow-dark-${idx + 1}`, hexToRgbTriplet(pillar.darkAccent || pillar.accent));
+  });
+}
+
 function pillarTagsHtml(pillars) {
   if (!pillars.length) return '';
   const items = pillars.map((pillar) => `<span class="nash-overview-pillar" style="--pillar-light:${pillar.accent};--pillar-dark:${pillar.darkAccent}">
@@ -363,7 +383,7 @@ function tileFooterMetaHtml(pillars, meta) {
   const tags = pillarTagsHtml(pillars);
   if (!tags) return `<span class="nash-overview-tile-meta-text">${esc(meta || '—')}</span>`;
   if (!meta) return tags;
-  return `${tags}<span class="nash-overview-tile-sep" aria-hidden="true">&middot;</span><span class="nash-overview-tile-meta-text">${esc(meta)}</span>`;
+  return `${tags}<span class="nash-overview-tile-meta-text">${esc(meta)}</span>`;
 }
 
 const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
@@ -576,7 +596,8 @@ function buildCard(r) {
   if (bookmarked) card.classList.add('is-bookmarked');
   const sols = tileSolutionsLine(r);
   const pillars = pillarsForReport(r);
-  const meta = tileOwnerDate(r);
+  const meta = r.time || '';
+  applyCardPillarGlow(card, pillars);
 
   card.innerHTML = `
     <div class="nash-overview-tile-head">
@@ -726,11 +747,11 @@ function buildOpportunityCard(group) {
   const allFull = [...new Set(group.flatMap((r) => solutionNames(r.solutions)))];
   const allShort = [...new Set(allFull.map(shortSolution))];
   const pillars = pillarsForGroup(group);
+  applyCardPillarGlow(card, pillars);
   const solsText = allShort.length
     ? allShort.slice(0, 3).join(' · ') + (allShort.length > 3 ? ` · +${allShort.length - 3} more` : '')
     : 'Multiple assessments';
-  const owners = [...new Set(group.map((r) => (r.user || '').replace(/@adobe\.com$/i, '')).filter(Boolean))];
-  const meta = [owners.slice(0, 2).join(', '), lead.time].filter(Boolean).join(' · ');
+  const meta = lead.time || '';
 
   const previewRows = group.slice(0, 3).map((r, idx) => {
     const v = verdictInfo(r);
@@ -923,10 +944,30 @@ function renderTable(block, reports) {
   });
 }
 
+function estimateReportLines(report) {
+  if (report.assessmentView) {
+    const raw = JSON.stringify(report.assessmentView);
+    return Math.max(40, Math.round(raw.length / 72));
+  }
+  if (report.status === 'done') return 185;
+  if (report.status === 'generating') return 60;
+  return 0;
+}
+
+function formatCompactNum(n) {
+  if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(n);
+}
+
 function reportStats(reports) {
   const completed = reports.filter((report) => report.status === 'done');
   const scored = completed.filter((report) => Number.isFinite(report.score));
   const go = scored.filter((report) => report.score >= 70).length;
+  const published = reports.filter((report) => !report.isLocal || Boolean(report.slug)).length;
+  const copies = getShareCount();
+  const linesWritten = reports.reduce((sum, report) => sum + estimateReportLines(report), 0);
+  const hoursSaved = completed.length * 4;
   return {
     total: reports.length,
     done: completed.length,
@@ -940,6 +981,14 @@ function reportStats(reports) {
     nogo: scored.filter((report) => report.score < 50).length,
     scoredCount: scored.length,
     unscoredCount: completed.length - scored.length,
+    published,
+    copies,
+    shared: published + copies,
+    linesWritten,
+    pagesWritten: Math.max(1, Math.round(linesWritten / 40)),
+    hoursSaved,
+    workdaysSaved: Math.max(1, Math.round(hoursSaved / 8)),
+    flagged: scored.filter((report) => report.score < 70).length,
   };
 }
 
@@ -949,6 +998,9 @@ function statsStrip(s) {
   const unscoredClass = ' nash-overview__stat-unscored';
   const avg = s.avg == null ? 'Not scored' : `${s.avg}<span class="nash-overview-stat-unit">/100</span>`;
   const seg = (n, cls) => (n > 0 ? `<span class="nash-overview-seg ${cls}" style="flex:${n}"></span>` : '');
+  const shareSub = s.copies > 0
+    ? `${s.published} live &middot; ${s.copies} brief${s.copies === 1 ? '' : 's'} copied`
+    : `${s.published} live team link${s.published === 1 ? '' : 's'}`;
   return `
     <div class="nash-overview-stat">
       <div class="nash-overview-stat-num">${s.total}</div>
@@ -964,16 +1016,36 @@ function statsStrip(s) {
     <div class="nash-overview-stat">
       <div class="nash-overview-stat-num${s.winRate == null ? unscoredClass : ''}">${s.winRate == null ? 'Not scored' : `${s.winRate}%`}</div>
       <div class="nash-overview-stat-label">Win rate</div>
-      <div class="nash-overview-stat-sub">${s.go} of ${s.scoredCount} scored assessments rated Go</div>
+      <div class="nash-overview-stat-sub">${s.go} of ${s.scoredCount} rated Go</div>
+    </div>
+    <div class="nash-overview-stat">
+      <div class="nash-overview-stat-num">${s.shared}</div>
+      <div class="nash-overview-stat-label">Times shared</div>
+      <div class="nash-overview-stat-sub">${shareSub}</div>
+    </div>
+    <div class="nash-overview-stat">
+      <div class="nash-overview-stat-num">~${formatCompactNum(s.linesWritten)}</div>
+      <div class="nash-overview-stat-label">Lines written</div>
+      <div class="nash-overview-stat-sub">&approx; ${s.pagesWritten} briefing pages drafted</div>
+    </div>
+    <div class="nash-overview-stat">
+      <div class="nash-overview-stat-num">${s.hoursSaved}<span class="nash-overview-stat-unit">h</span></div>
+      <div class="nash-overview-stat-label">Research saved</div>
+      <div class="nash-overview-stat-sub">&approx; ${s.workdaysSaved} workdays back for customers</div>
+    </div>
+    <div class="nash-overview-stat">
+      <div class="nash-overview-stat-num">${s.flagged}</div>
+      <div class="nash-overview-stat-label">Risks flagged</div>
+      <div class="nash-overview-stat-sub">${s.nogo} No-go &middot; ${s.cond} Conditional caught early</div>
     </div>
     <div class="nash-overview-stat nash-overview-stat-wide">
-      <div class="nash-overview-stat-label">Score-based verdict mix</div>
+      <div class="nash-overview-stat-label">Verdict mix</div>
       <div class="nash-overview-mixbar" role="img" aria-label="${s.go} Go, ${s.cond} Conditional, ${s.nogo} No-go, ${s.unscoredCount} not scored">${seg(s.go, 'go')}${seg(s.cond, 'cond')}${seg(s.nogo, 'nogo')}${seg(s.unscoredCount, 'unscored')}</div>
       <div class="nash-overview-mixlegend">
         <span class="go">${s.go} Go</span>
-        <span class="cond">${s.cond} Conditional</span>
+        <span class="cond">${s.cond} Cond</span>
         <span class="nogo">${s.nogo} No-go</span>
-        <span>${s.unscoredCount} Not scored</span>
+        <span>${s.unscoredCount} Unscored</span>
       </div>
     </div>`;
 }

@@ -5,7 +5,7 @@ import {
 } from './nash-assessment-contract.js';
 import { applyAssessmentRubric } from './nash-rubric.js';
 
-const PATCH_FENCE_RE = /```nash-patch\s*\n([\s\S]*?)```/i;
+const PATCH_FENCE_RE = /```nash-patch[^\n\r]*\r?\n([\s\S]*?)```/i;
 const PATCH_FENCE_OPEN_RE = /```nash-patch\b[\s\S]*$/i;
 
 const SUPPORTED_KEYS = new Set([
@@ -25,7 +25,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '=== SCOPED ASSESSMENT UPDATES ===',
   'You are assisting an Adobe Solutions Consultant / AE reviewing this qualification.',
   '- For ordinary questions, analysis, or hypotheticals, answer in clear prose ONLY. Do NOT emit a patch block.',
-  '- ONLY when the analyst explicitly asks to change, correct, replace, add, remove, or override part of the assessment (for example: "DM Prime is not suitable, they need Ultimate", "remove Workfront from the stack", "update the timeline risk"), explain the impact concisely AND append ONE fenced ```nash-patch JSON block at the very end of your reply.',
+  '- ONLY when the analyst explicitly asks to change, correct, replace, add, remove, or override part of the assessment (for example: "DM Prime is not suitable, they need Ultimate", "remove Workfront from the stack", "update the timeline risk"), explain the impact concisely AND append ONE fenced ```nash-patch block containing valid JSON at the very end of your reply.',
   '- Touch ONLY the specific fields affected by the requested change. Do NOT rewrite untouched sections, requirements, or evidence.',
   '- JSON schema inside ```nash-patch:',
   '  {',

@@ -158,6 +158,26 @@ export function buildShareBrief(assessment = {}, { format = 'slack', url = '' } 
   return lines.join('\n');
 }
 
+const SHARE_COUNT_KEY = 'nash-share-count';
+
+export function getShareCount() {
+  try {
+    return Math.max(0, parseInt(localStorage.getItem(SHARE_COUNT_KEY) || '0', 10) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+export function recordShare() {
+  try {
+    const next = getShareCount() + 1;
+    localStorage.setItem(SHARE_COUNT_KEY, String(next));
+    return next;
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * Copies plain text to the clipboard using the async Clipboard API with a DOM fallback.
  * @param {string} text
@@ -168,6 +188,7 @@ export async function copyText(text) {
   try {
     if (navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
+      recordShare();
       return true;
     }
   } catch {
@@ -183,6 +204,7 @@ export async function copyText(text) {
     area.select();
     const ok = document.execCommand('copy');
     area.remove();
+    if (ok) recordShare();
     return Boolean(ok);
   } catch {
     return false;
@@ -204,6 +226,7 @@ export async function copyRichText({ text = '', html = '' } = {}) {
         'text/html': new Blob([html], { type: 'text/html' }),
       });
       await navigator.clipboard.write([item]);
+      recordShare();
       return true;
     }
   } catch {

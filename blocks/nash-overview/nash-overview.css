@@ -86,32 +86,28 @@ html[data-theme="dark"] .nash-overview {
   color: var(--ink-70, #4b4a45);
 }
 
-/* Unboxed hairline KPI ledger */
+/* Borderless KPI strip */
 .nash-overview .nash-overview-stats {
-  display: flex;
-  margin: 22px 32px 0;
-  border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
-  border-bottom: 1px solid var(--border, rgb(20 20 19 / 11%));
-  border-radius: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 18px 24px;
+  margin: 18px 32px 0;
+  padding: 6px 0;
+  border: 0;
   background: transparent;
 }
 
 .nash-overview .nash-overview-stat {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 5px;
-  padding: 16px 20px;
-  border-left: 1px solid var(--border, rgb(20 20 19 / 11%));
+  min-width: 0;
+  padding: 0;
+  border: 0;
 }
 
-.nash-overview .nash-overview-stat:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.nash-overview .nash-overview-stat:last-child {
-  padding-right: 0;
+.nash-overview .nash-overview-stat-wide {
+  grid-column: span 2;
 }
 
 .nash-overview .nash-overview-stat-num {
@@ -196,17 +192,11 @@ html[data-theme="dark"] .nash-overview {
 
 @media (width <= 900px) {
   .nash-overview .nash-overview-stats {
-    flex-direction: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .nash-overview .nash-overview-stat {
-    padding-inline: 0;
-    border-left: 0;
-    border-top: 1px solid var(--border, rgb(20 20 19 / 11%));
-  }
-
-  .nash-overview .nash-overview-stat:first-child {
-    border-top: 0;
+  .nash-overview .nash-overview-stat-wide {
+    grid-column: 1 / -1;
   }
 }
 
@@ -645,11 +635,11 @@ html[data-theme="dark"] .nash-overview {
 .nash-overview .nash-overview-tile-pillars,
 .nash-overview-picker-backdrop .nash-overview-tile-pillars {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   flex: 0 1 auto;
-  gap: 8px;
+  gap: 3px 10px;
   min-width: 0;
-  overflow: hidden;
 }
 
 .nash-overview .nash-overview-pillar,
@@ -677,12 +667,6 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
   background: var(--pillar-dark, #9a9da6);
 }
 
-.nash-overview .nash-overview-tile-sep,
-.nash-overview-picker-backdrop .nash-overview-tile-sep {
-  flex: none;
-  opacity: 0.6;
-}
-
 .nash-overview .nash-overview-tile-meta-text,
 .nash-overview-picker-backdrop .nash-overview-tile-meta-text {
   min-width: 0;
@@ -703,7 +687,7 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
 
 .nash-overview .nash-overview-tile-foot {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
@@ -712,13 +696,12 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
 
 .nash-overview .nash-overview-tile-meta {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   align-items: center;
-  gap: 6px;
-  overflow: hidden;
+  gap: 4px 10px;
   color: var(--ink-40, #6b6963);
   font: 400 12px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
-  white-space: nowrap;
 }
 
 .nash-overview .nash-overview-tile-cta {
@@ -749,6 +732,78 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
 .nash-overview .nash-overview-card:hover {
   border-color: var(--ov-card-border-hover);
   box-shadow: var(--ov-card-shadow-hover);
+}
+
+.nash-overview .nash-overview-card[data-glow-count] {
+  --cg-1: var(--glow-1);
+  --cg-2: var(--glow-2, var(--glow-1));
+  --cg-3: var(--glow-3, var(--glow-2, var(--glow-1)));
+  --cg-wash: 0.065;
+  --cg-halo: 0.16;
+  --cg-halo-hover: 0.24;
+  --cg-ring: 0.14;
+}
+
+html[data-theme='dark'] .nash-overview .nash-overview-card[data-glow-count] {
+  --cg-1: var(--glow-dark-1);
+  --cg-2: var(--glow-dark-2, var(--glow-dark-1));
+  --cg-3: var(--glow-dark-3, var(--glow-dark-2, var(--glow-dark-1)));
+  --cg-wash: 0.11;
+  --cg-halo: 0.24;
+  --cg-halo-hover: 0.34;
+  --cg-ring: 0.2;
+}
+
+.nash-overview .nash-overview-card[data-glow-count='1'] {
+  background-image: radial-gradient(110% 85% at 18% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%);
+  box-shadow:
+    var(--ov-card-shadow),
+    0 0 0 1px rgb(var(--cg-1) / var(--cg-ring)),
+    0 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo));
+}
+
+.nash-overview .nash-overview-card[data-glow-count='1']:hover {
+  box-shadow:
+    var(--ov-card-shadow-hover),
+    0 0 0 1px rgb(var(--cg-1) / var(--cg-halo-hover)),
+    0 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover));
+}
+
+.nash-overview .nash-overview-card[data-glow-count='2'] {
+  background-image:
+    radial-gradient(80% 85% at 12% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%),
+    radial-gradient(80% 85% at 88% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 68%);
+  box-shadow:
+    var(--ov-card-shadow),
+    -10px 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo)),
+    10px 8px 24px -12px rgb(var(--cg-2) / var(--cg-halo));
+}
+
+.nash-overview .nash-overview-card[data-glow-count='2']:hover {
+  box-shadow:
+    var(--ov-card-shadow-hover),
+    -12px 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover)),
+    12px 10px 28px -10px rgb(var(--cg-2) / var(--cg-halo-hover));
+}
+
+.nash-overview .nash-overview-card[data-glow-count='3'] {
+  background-image:
+    radial-gradient(65% 85% at 10% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%),
+    radial-gradient(65% 85% at 50% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 68%),
+    radial-gradient(65% 85% at 90% 100%, rgb(var(--cg-3) / var(--cg-wash)) 0%, transparent 68%);
+  box-shadow:
+    var(--ov-card-shadow),
+    -14px 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo)),
+    0 10px 24px -12px rgb(var(--cg-2) / var(--cg-halo)),
+    14px 8px 24px -12px rgb(var(--cg-3) / var(--cg-halo));
+}
+
+.nash-overview .nash-overview-card[data-glow-count='3']:hover {
+  box-shadow:
+    var(--ov-card-shadow-hover),
+    -16px 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover)),
+    0 12px 28px -10px rgb(var(--cg-2) / var(--cg-halo-hover)),
+    16px 10px 28px -10px rgb(var(--cg-3) / var(--cg-halo-hover));
 }
 
 .nash-overview .nash-overview-card.generating {
@@ -1507,13 +1562,12 @@ html[data-theme="dark"] .nash-overview-picker-item:hover {
 
 .nash-overview-picker-meta {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   align-items: center;
-  gap: 6px;
-  overflow: hidden;
+  gap: 3px 10px;
   color: var(--ink-40, #6b6963);
   font: 400 11.5px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
-  white-space: nowrap;
 }
 
 .nash-overview-picker-right {
