@@ -28,12 +28,13 @@ export default function decorate(block) {
 
   const list = document.createElement('ol');
   list.className = 'interview-questions-list';
-  questions.forEach((q, idx) => {
+  questions.forEach((q) => {
     const li = document.createElement('li');
     li.className = 'interview-questions-item';
     const num = document.createElement('span');
     num.className = 'interview-questions-num';
-    num.textContent = String(idx + 1).padStart(2, '0');
+    num.setAttribute('aria-hidden', 'true');
+    num.textContent = '└';
     const text = document.createElement('span');
     text.className = 'interview-questions-text';
     text.textContent = q;

@@ -21,10 +21,10 @@ function slugify(text, index) {
   return `section-${index}-${base || 'item'}`;
 }
 
-function buildSection(title, rows, index, id) {
+function buildSection(title, rows, id) {
   return `
     <section class="nash-config-section" id="${id}">
-      <h2 class="nash-config-section-title">${index}. ${title}</h2>
+      <h2 class="nash-config-section-title"><span class="nash-config-branch" aria-hidden="true">└</span><span>${title}</span></h2>
       <div class="nash-config-entries">
         ${rows.map(([key, val]) => `
           <div class="nash-config-entry">
@@ -50,7 +50,7 @@ function syncInterviewTocLink(tocList) {
   const a = document.createElement('a');
   a.className = 'nash-config-toc-link';
   a.href = '#interview-questions';
-  a.textContent = 'Interview questions';
+  a.innerHTML = '<span class="nash-config-toc-branch" aria-hidden="true">└</span><span>Interview questions</span>';
   li.append(a);
   tocList.append(li);
 }
@@ -145,7 +145,7 @@ export default async function decorate(block) {
         <ol class="nash-config-toc-list">
           ${sections.map((s) => `
             <li class="nash-config-toc-item">
-              <a class="nash-config-toc-link" href="#${s.id}">${s.index}. ${s.title}</a>
+              <a class="nash-config-toc-link" href="#${s.id}"><span class="nash-config-toc-branch" aria-hidden="true">└</span><span>${s.title}</span></a>
             </li>
           `).join('')}
         </ol>
@@ -161,7 +161,7 @@ export default async function decorate(block) {
           ${description ? `<p class="nash-config-desc">${description}</p>` : ''}
         </header>
         <div class="nash-config-body">
-          ${sections.map((s) => buildSection(s.title, s.rows, s.index, s.id)).join('')}
+          ${sections.map((s) => buildSection(s.title, s.rows, s.id)).join('')}
         </div>
       </article>
     </div>

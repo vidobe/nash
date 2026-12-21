@@ -99,11 +99,25 @@
 }
 
 .nash-solution-config .nash-config-toc-link {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   color: var(--ink-70, #4b4a45);
   font: 400 13.5px/1.45 var(--sans, 'Adobe Clean', system-ui, sans-serif);
   text-decoration: none;
   transition: color 0.14s ease;
+}
+
+.nash-solution-config .nash-config-toc-branch {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--ink-40, #6b6963);
+  transition: color 0.14s ease;
+}
+
+.nash-solution-config .nash-config-toc-link:hover .nash-config-toc-branch,
+.nash-solution-config .nash-config-toc-link.is-active .nash-config-toc-branch {
+  color: var(--red, #eb1000);
 }
 
 .nash-solution-config .nash-config-toc-link:hover,
@@ -176,11 +190,22 @@
 }
 
 .nash-solution-config .nash-config-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   padding: 0;
   margin: 0 0 22px;
   color: var(--ink, #141413);
   font: 500 26px/1.24 var(--serif, Georgia, serif);
   letter-spacing: -0.015em;
+}
+
+.nash-solution-config .nash-config-branch {
+  flex: 0 0 auto;
+  font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--red, #eb1000);
 }
 
 .nash-solution-config .nash-config-entries {

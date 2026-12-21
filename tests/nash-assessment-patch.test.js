@@ -120,6 +120,35 @@ test('formatStreamingPatchText hides incomplete patch fence while streaming', ()
   assert.equal(draftingPatch, true);
 });
 
+test('extractAssessmentPatch handles 2-backtick fences and early-closed patch object', () => {
+  const reply = [
+    'Aligning qualification to the December 2026 POV.',
+    '',
+    '``nash-patch',
+    '{',
+    '  "summary": "Align Rabobank qualification",',
+    '  "reason": "POV keeps Bynder as external library",',
+    '  "changes": [{ "label": "Architecture", "detail": "Bynder external" }],',
+    '  "patch": {',
+    '    "architecture": { "headline": "Rabobank Content Ops" },',
+    '    "architectureBoundary": "Bynder external"',
+    '  },',
+    '  "solutions": [',
+    '    { "op": "upsert", "value": { "name": "Bynder", "selection": "external" } }',
+    '  ]',
+    '}',
+    '}',
+    '```',
+  ].join('\n');
+
+  const { cleanMarkdown, patch } = extractAssessmentPatch(reply);
+  assert.equal(cleanMarkdown, 'Aligning qualification to the December 2026 POV.');
+  assert.ok(patch);
+  assert.equal(patch.summary, 'Align Rabobank qualification');
+  assert.equal(patch.patch.architecture.headline, 'Rabobank Content Ops');
+  assert.equal(patch.patch.solutions[0].value.name, 'Bynder');
+});
+
 test('applyAssessmentPatch updates only targeted solution and criterion while preserving untouched data', () => {
   const assessment = sampleAssessment();
   const patchObj = {

@@ -5,8 +5,8 @@ import {
 } from './nash-assessment-contract.js';
 import { applyAssessmentRubric } from './nash-rubric.js';
 
-const PATCH_FENCE_RE = /```nash-patch[^\n\r]*\r?\n([\s\S]*?)```/i;
-const PATCH_FENCE_OPEN_RE = /```nash-patch\b[\s\S]*$/i;
+const PATCH_FENCE_RE = /(?:`{2,}|~{3,})\s*nash-patch[^\n\r]*\r?\n([\s\S]*?)(?:`{2,}|~{3,}|$)/i;
+const PATCH_FENCE_OPEN_RE = /(?:`{2,}|~{3,})\s*nash-patch\b[\s\S]*$/i;
 
 const SUPPORTED_KEYS = new Set([
   'solutions',
@@ -85,6 +85,26 @@ export function formatStreamingPatchText(raw) {
   };
 }
 
+function parsePatchJson(raw) {
+  const cleaned = String(raw || '').trim().replace(/,\s*([}\]])/g, '$1');
+  if (!cleaned) return null;
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Handle LLM brace-nesting slip where "patch" closes early leaving an extra trailing "}".
+    let candidate = cleaned;
+    for (let i = 0; i < 3 && candidate.endsWith('}'); i += 1) {
+      candidate = candidate.slice(0, -1).trimEnd();
+      try {
+        return JSON.parse(candidate);
+      } catch {
+        // continue trimming
+      }
+    }
+    return null;
+  }
+}
+
 /**
  * Extracts and validates a fenced ```nash-patch JSON block from Fluffy's reply.
  * Returns { cleanMarkdown, patch } where patch is null when absent or invalid.
@@ -95,20 +115,23 @@ export function extractAssessmentPatch(markdown) {
   if (!match) return { cleanMarkdown: text, patch: null };
 
   const cleanMarkdown = text.replace(PATCH_FENCE_RE, '').replace(/\n{3,}/g, '\n\n').trim();
-  let parsed;
-  try {
-    parsed = JSON.parse(match[1].trim());
-  } catch {
-    return { cleanMarkdown: text, patch: null };
-  }
-  if (!parsed || typeof parsed !== 'object' || !parsed.patch || typeof parsed.patch !== 'object') {
+  const parsed = parsePatchJson(match[1]);
+  if (!parsed || typeof parsed !== 'object') {
     return { cleanMarkdown: text, patch: null };
   }
 
   const scoped = {};
-  Object.keys(parsed.patch).forEach((key) => {
-    if (SUPPORTED_KEYS.has(key) && parsed.patch[key] !== undefined) {
-      scoped[key] = parsed.patch[key];
+  if (parsed.patch && typeof parsed.patch === 'object') {
+    Object.keys(parsed.patch).forEach((key) => {
+      if (SUPPORTED_KEYS.has(key) && parsed.patch[key] !== undefined) {
+        scoped[key] = parsed.patch[key];
+      }
+    });
+  }
+  // Recover any supported patch keys that leaked to the top level if "patch" closed early.
+  Object.keys(parsed).forEach((key) => {
+    if (SUPPORTED_KEYS.has(key) && scoped[key] === undefined && parsed[key] !== undefined) {
+      scoped[key] = parsed[key];
     }
   });
   if (!Object.keys(scoped).length) {
