@@ -9420,6 +9420,13 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   color: var(--ed-risk);
 }
 
+.nash-session .nash-ed-hero__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+}
+
 .nash-session .nash-ed-hero__title {
   margin: 0;
   font-family: var(--ed-sans);
@@ -9430,16 +9437,30 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   color: var(--ed-ink);
 }
 
+.nash-session .nash-ed-hero__heading-sep {
+  color: var(--ed-muted);
+  font-family: var(--ed-sans);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 300;
+  line-height: 1;
+  opacity: 0.45;
+  user-select: none;
+}
+
 .nash-session .nash-ed-hero__assessment-name {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 8px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .nash-session .nash-ed-hero__assessment-label {
-  color: var(--ed-muted);
-  font: 500 13.5px/1.35 var(--ed-sans);
+  color: var(--ed-ink-2);
+  font-family: var(--ed-sans);
+  font-size: clamp(19px, 2.2vw, 26px);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 .nash-session .nash-ed-hero__assessment-label.is-editable {
@@ -9474,14 +9495,14 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-hero__rename-input {
-  min-width: 240px;
-  max-width: 440px;
-  padding: 4px 8px;
+  min-width: 260px;
+  max-width: 520px;
+  padding: 4px 10px;
   border: 1px solid var(--ed-rule-strong, rgb(128 128 128 / 30%));
   border-radius: 6px;
   background: transparent;
   color: var(--ed-ink);
-  font: 500 13.5px/1.35 var(--ed-sans);
+  font: 400 19px/1.3 var(--ed-sans);
   outline: none;
 }
 

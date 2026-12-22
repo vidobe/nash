@@ -224,12 +224,15 @@ function renderHeroHtml(assessment, view) {
       </div>
     </div>
 
-    <h1 class="nash-ed-hero__title nash-session-assess-title">${escapeHtml(company)}</h1>
-    <div class="nash-ed-hero__assessment-name">
-      <span class="nash-ed-hero__assessment-label${canRename ? ' is-editable' : ''}" data-ed-assessment-name${canRename ? ' title="Click to rename assessment"' : ''}>${escapeHtml(assessName)}</span>
-      ${canRename ? `<button type="button" class="nash-ed-hero__rename-btn" data-ed-rename aria-label="Rename assessment" title="Rename assessment">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 113 3L7 19l-4 1 1-4Z"/></svg>
-      </button>` : ''}
+    <div class="nash-ed-hero__heading">
+      <h1 class="nash-ed-hero__title nash-session-assess-title">${escapeHtml(company)}</h1>
+      <span class="nash-ed-hero__heading-sep" aria-hidden="true">&mdash;</span>
+      <div class="nash-ed-hero__assessment-name">
+        <span class="nash-ed-hero__assessment-label${canRename ? ' is-editable' : ''}" data-ed-assessment-name${canRename ? ' title="Click to rename assessment"' : ''}>${escapeHtml(assessName)}</span>
+        ${canRename ? `<button type="button" class="nash-ed-hero__rename-btn" data-ed-rename aria-label="Rename assessment" title="Rename assessment">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 113 3L7 19l-4 1 1-4Z"/></svg>
+        </button>` : ''}
+      </div>
     </div>
     ${standfirstHtml}
   </section>`;
