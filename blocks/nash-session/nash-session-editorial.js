@@ -177,13 +177,23 @@ function renderHeroHtml(assessment, view) {
   } else if (reqCount) {
     sourceSummary = `${reqCount} requirements analyzed`;
   }
-  const headline = String(view.executive?.headline || 'Qualification summary').trim();
+  const headline = String(view.executive?.headline || '').trim();
   const rawArchHeadline = String(view.architecture?.headline || '').trim();
   const normHead = (s) => s.toLowerCase().replace(/[.!?\s]+$/g, '').trim();
+  const titleAlreadyShowsHeadline = Boolean(headline)
+    && normHead(headline) === normHead(assessName);
+  const standfirstLead = titleAlreadyShowsHeadline ? '' : headline;
   const archHeadline = rawArchHeadline
+    && normHead(rawArchHeadline) !== normHead(assessName)
     && normHead(rawArchHeadline) !== normHead(headline)
     && !normHead(headline).includes(normHead(rawArchHeadline))
     ? rawArchHeadline : '';
+  const standfirstHtml = (standfirstLead || archHeadline)
+    ? `<p class="nash-ed-hero__standfirst">
+      ${standfirstLead ? `<strong>${escapeHtml(standfirstLead)}${/[.!?]$/.test(standfirstLead) ? '' : '.'}</strong>` : ''}
+      ${archHeadline ? `${standfirstLead ? ' ' : ''}${escapeHtml(archHeadline)}` : ''}
+    </p>`
+    : '';
   const scoreVal = score === null ? '—' : String(score);
   const scoreSub = score === null ? 'UNSCORED' : '/100';
   const verdictMeta = score === null ? verdict : `${verdict} (${score}/100)`;
@@ -221,10 +231,7 @@ function renderHeroHtml(assessment, view) {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 113 3L7 19l-4 1 1-4Z"/></svg>
       </button>` : ''}
     </div>
-    <p class="nash-ed-hero__standfirst">
-      <strong>${escapeHtml(headline)}${/[.!?]$/.test(headline) ? '' : '.'}</strong>
-      ${archHeadline ? ` ${escapeHtml(archHeadline)}` : ''}
-    </p>
+    ${standfirstHtml}
   </section>`;
 }
 

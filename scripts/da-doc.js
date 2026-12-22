@@ -53,15 +53,39 @@ function isDocumentName(value) {
   return /\.(pdf|docx?|xlsx?|pptx?|csv|txt)$/i.test(String(value || '').trim());
 }
 
-/** Returns a human assessment title without exposing an uploaded document name. */
-export function assessmentTitle(assessment = {}) {
-  const explicit = assessment.assessmentName || assessment.title || '';
-  if (explicit && !isDocumentName(explicit)) return explicit;
+function generatedAssessmentTitle(assessment = {}) {
   const solutions = solutionLabels(assessment);
   if (solutions.length === 1) return `${solutions[0]} assessment`;
   if (solutions.length === 2) return `${solutions[0]} + ${solutions[1]} assessment`;
   if (solutions.length > 2) return `${solutions[0]} + ${solutions.length - 1} more assessment`;
   return `${assessment.company || assessment.opportunity || 'Untitled'} assessment`;
+}
+
+function isAutoAssessmentTitle(value, assessment) {
+  const text = String(value || '').trim();
+  if (!text) return true;
+  if (text === generatedAssessmentTitle(assessment)) return true;
+  return /\+\s*\d+\s+more\s+assessment$/i.test(text);
+}
+
+function shortExecutiveHeadline(assessment = {}) {
+  const raw = String(assessment?.assessmentView?.executive?.headline || '').trim();
+  if (!raw) return '';
+  const cleaned = raw.replace(/[.!?]+$/, '').trim();
+  if (!cleaned || cleaned.length > 90 || /[.!?]\s+/.test(cleaned)) return '';
+  return cleaned;
+}
+
+/** Returns a human assessment title without exposing an uploaded document name. */
+export function assessmentTitle(assessment = {}) {
+  const explicit = String(assessment.assessmentName || assessment.title || '').trim();
+  if (explicit && !isDocumentName(explicit) && !isAutoAssessmentTitle(explicit, assessment)) {
+    return explicit;
+  }
+  const headline = shortExecutiveHeadline(assessment);
+  if (headline) return headline;
+  if (explicit && !isDocumentName(explicit)) return explicit;
+  return generatedAssessmentTitle(assessment);
 }
 
 function today() {
