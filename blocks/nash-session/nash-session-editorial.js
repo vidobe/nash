@@ -333,11 +333,14 @@ function renderSummaryTab(assessment, view) {
       ${recommended.length ? `<div class="nash-ed-summary-group" id="ed-stack">
         <div class="nash-ed-subhead">Why this Adobe stack</div>
         <div class="nash-ed-narrative-list">
-          ${recommended.map((sol) => `<div class="nash-ed-narrative-item">
-            <h3 class="nash-ed-narrative-item__title">${escapeHtml(solutionTitle(sol))}</h3>
-            ${sol.role || sol.rationale ? `<p class="nash-ed-p">${[sol.role ? ensurePeriod(sol.role) : '', sol.rationale ? ensurePeriod(sol.rationale) : ''].filter(Boolean).map(escapeHtml).join(' ')}</p>` : ''}
-            ${sol.deployment ? `<p class="nash-ed-narrative-item__meta">${escapeHtml(ensurePeriod(sol.deployment))}</p>` : ''}
-          </div>`).join('')}
+          ${recommended.map((sol) => {
+    const body = [
+      sol.role ? ensurePeriod(sol.role) : '',
+      sol.rationale ? ensurePeriod(sol.rationale) : '',
+      sol.deployment ? ensurePeriod(sol.deployment) : '',
+    ].filter(Boolean).map(escapeHtml).join(' ');
+    return `<p class="nash-ed-p nash-ed-narrative-item"><strong>${escapeHtml(solutionTitle(sol))}</strong>${body ? ` — ${body}` : ''}</p>`;
+  }).join('')}
         </div>
         ${conditional.length ? `<div class="nash-ed-addons-strip">
           <span class="nash-ed-addons-strip__label">Conditional add-ons</span>
