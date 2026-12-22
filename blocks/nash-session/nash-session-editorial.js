@@ -105,7 +105,8 @@ function shortProductName(name) {
 }
 
 function solutionTitle(sol) {
-  return sol?.product || sol?.name || 'Adobe component';
+  const raw = String(sol?.product || sol?.name || 'Adobe component').trim();
+  return raw.replace(/^Adobe Experience Manager\s+/i, 'AEM ');
 }
 
 function formatAssessedDate(assessment) {
