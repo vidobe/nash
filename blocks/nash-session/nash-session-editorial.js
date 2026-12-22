@@ -320,15 +320,25 @@ function renderSummaryTab(assessment, view) {
     return [...new Set(parts)].join(' ');
   };
 
-  const rationaleSource = exec.summary || arch.summary || '';
-  const rationaleParagraphs = String(rationaleSource)
-    .split(/(?<=\.)\s+(?=[A-Z])/)
-    .reduce((acc, sentence, idx) => {
-      if (!sentence.trim()) return acc;
-      if (idx === 0 || idx === 2) acc.push(sentence);
-      else acc[acc.length - 1] += ` ${sentence}`;
-      return acc;
-    }, []);
+  const splitNarrative = (raw) => {
+    const text = String(raw || '').trim();
+    if (!text) return [];
+    const blocks = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+    if (blocks.length > 1) return blocks;
+    const sentences = text.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < sentences.length; i += 2) {
+      out.push(sentences.slice(i, i + 2).join(' '));
+    }
+    return out;
+  };
+  const execSummary = String(exec.summary || '').trim();
+  const archSummary = String(arch.summary || '').trim();
+  const rationaleParagraphs = splitNarrative(execSummary || archSummary);
+  if (execSummary && execSummary.length < 380 && archSummary
+    && !execSummary.toLowerCase().includes(archSummary.toLowerCase().slice(0, 60))) {
+    rationaleParagraphs.push(...splitNarrative(archSummary));
+  }
 
   const hasContext = objectives.length > 0 || challenges.length > 0;
   const ensurePeriod = (s) => {

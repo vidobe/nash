@@ -41,7 +41,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '      ],',
   '      "architecture": { "headline": "...", "summary": "...", "recommendation": "..." },',
   '      "architectureBoundary": "...",',
-  '      "executive": { "headline": "...", "summary": "...", "recommendation": "...", "bottomLine": "...", "nextSteps": [...], "topRisks": [...],',
+  '      "executive": { "headline": "...", "summary": "<2-3 paragraph narrative separated by \\\\n\\\\n: customer challenge -> how Adobe solves it & where the value lands -> key boundary/condition>", "recommendation": "...", "bottomLine": "...", "nextSteps": [...], "topRisks": [...],',
   '        "programs": [{ "name": "...", "product": "...", "type": "free-trial|open-pilot|vip|early-access|beta|sandbox", "eligibility": "string", "source": "https://... or plain string", "evidenceRefs": ["E1"] }] },',
   '      "dimensionDetails": [{ "dimension": "<exact dimension name>", "takeaway": "...", "scoreRationale": "...", "criteria": [{ "match": "<existing criterion>", "criterion": "...", "status": "supported|conditional|gap|unknown", "rationale": "..." }], "unknowns": [...] }],',
   '      "dimensions": [{ "dimension": "<exact dimension name>", "score": 16, "max": 20 }],',

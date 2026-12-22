@@ -18,7 +18,7 @@ export function assessmentContractTemplate() {
     meta: { cms: '<evidenced current platform or n/a>' },
     executive: {
       headline: '<short solution-and-customer title, e.g. Unified CMS and DAM for Acme Bank>',
-      summary: '<what the customer needs, how well Adobe fits and the most material condition>',
+      summary: '<2-3 paragraph narrative separated by \\n\\n: (1) the customer challenge and objective, (2) how the recommended Adobe stack connects to solve it and where the concrete value lands — setting up the per-solution breakdown below, (3) the most material scope boundary or open condition>',
       conditions: ['<material condition to win or deliver>'],
       nextAction: '<single most useful next action for the account team>',
       programs: [{
@@ -209,6 +209,7 @@ ${FIT_POLICY}
 
 HOW TO ASSESS
 - Rate ALL seven dimensions exactly once with the rubric below: ${ASSESSMENT_DIMENSIONS.join('; ')}. Each dimension needs a scoreRationale that explains why this rating and not one higher or lower, 2-5 customer-specific criteria with evidence, its unknowns, and a confidence entry whose scoreChanger names the evidence that would move the rating. Set the confidence basis to "evidence" when customer-specific evidence supports the rating, or "default" when there is none and the rating is the rubric default of 3.
+- Solution rationale narrative: make executive.summary a substantive 2-3 paragraph narrative (separated by \\n\\n) that an AE or SC can use directly in a customer conversation — open with the customer's concrete challenge and goal, explain how the recommended Adobe solutions connect to address that challenge and where the measurable value lands (speed, governance, brand consistency, reduced friction, coexistence with retained tools), and close with the most material boundary or open question. Do not write a dry 2-sentence product list; the per-solution breakdown follows immediately below it.
 - Commercial Viability and Competitive Position: use the evidence on budget, procurement, timing, incumbents, the Adobe relationship and named competitors. Where there is none, follow the rubric and say exactly what to find out. Give every competitor one status: incumbent, named or typical.
 - Architecture: record the ONE baseline in solutions with a selection for every entry; a conditional entry names its trigger in dependencies. An older stack needs an entry in architecture.legacyExceptions with requirement, modernApproach, legacyApproach, reason, tradeOff and evidenceRefs. Otherwise that array is empty.
 - AI, Coworker & MCP: evaluate native product AI, named product agents, Adobe Coworker, and MCP servers/integrations across ALL selected Adobe solutions (not only AEM), and populate each useCases[].aiCoworker with how those capabilities transform the customer's day-to-day workflow (with honest availability, entitlement, and governance boundaries).
