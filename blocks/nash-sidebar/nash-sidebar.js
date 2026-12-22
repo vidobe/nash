@@ -362,6 +362,26 @@ function renderAssessmentRow(item, opportunityName) {
     </div>`;
 }
 
+function sortOpportunityGroups(entries, sort, dir) {
+  const arr = [...entries];
+  const latestDate = (items) => items.reduce((max, item) => Math.max(max, item.date || 0), 0);
+  arr.sort(([nameA, itemsA], [nameB, itemsB]) => {
+    const unassignedA = nameA.toLowerCase() === 'unassigned';
+    const unassignedB = nameB.toLowerCase() === 'unassigned';
+    if (unassignedA !== unassignedB) return unassignedA ? 1 : -1;
+
+    let cmp = 0;
+    if (sort === 'alpha') {
+      cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    } else {
+      cmp = latestDate(itemsA) - latestDate(itemsB);
+      if (cmp === 0) cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    }
+    return dir === 'desc' ? -cmp : cmp;
+  });
+  return arr;
+}
+
 function assessmentsHtml(reports) {
   const sort = localStorage.getItem(SORT_KEY) || 'date';
   const dir = localStorage.getItem(SORT_DIR_KEY) || defaultDir(sort);
@@ -372,10 +392,11 @@ function assessmentsHtml(reports) {
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(item);
   });
+  const sortedGroups = sortOpportunityGroups([...groups.entries()], sort, dir);
   const expandedOpportunities = storedExpandedOpportunities();
   const hasSavedExpansion = expandedOpportunities.size > 0;
 
-  const rows = [...groups.entries()].map(([name, assessments], groupIndex) => {
+  const rows = sortedGroups.map(([name, assessments], groupIndex) => {
     const key = name.toLowerCase();
     const isUnassigned = key === 'unassigned';
     const deletableCount = assessments
@@ -424,12 +445,24 @@ function assessmentsHtml(reports) {
     </div>
   `;
 
+  const dirIcon = dir === 'asc' ? ICONS.arrowUp : ICONS.arrowDown;
+  const sortTitle = sort === 'alpha'
+    ? `Sorted ${dir === 'asc' ? 'A–Z' : 'Z–A'}`
+    : `Sorted by date (${dir === 'desc' ? 'newest first' : 'oldest first'})`;
+
   return `
     <div class="nash-sidebar-section nash-sidebar-opportunities">
       <div class="nash-sidebar-assess-head">
         <span class="nash-sidebar-label">My Opportunities</span>
         <div class="nash-sidebar-opportunity-actions">
           <button class="nash-sidebar-search-opportunities" type="button" aria-label="Find opportunities" title="Find opportunities" aria-expanded="false">${ICONS.search}</button>
+          <div class="nash-sidebar-sort-wrap">
+            <button class="nash-sidebar-sort-btn" type="button" aria-label="Sort opportunities" title="${sortTitle}">${ICONS.sort}</button>
+            <div class="nash-sidebar-sort-menu" hidden>
+              <button class="nash-sidebar-sort-opt${sort === 'date' ? ' active' : ''}" type="button" data-sort-by="date"><span>Date</span>${sort === 'date' ? dirIcon : ''}</button>
+              <button class="nash-sidebar-sort-opt${sort === 'alpha' ? ' active' : ''}" type="button" data-sort-by="alpha"><span>Alphabetical</span>${sort === 'alpha' ? dirIcon : ''}</button>
+            </div>
+          </div>
           <button class="nash-sidebar-create-opportunity" type="button" aria-label="Create opportunity" title="Create opportunity">+</button>
         </div>
       </div>
