@@ -283,9 +283,9 @@ function renderSummaryTab(assessment, view) {
         <div class="nash-ed-subhead">Why this Adobe stack</div>
         <div class="nash-ed-narrative-list">
           ${recommended.map((sol) => `<div class="nash-ed-narrative-item">
-            <p class="nash-ed-p">
-              <strong>${escapeHtml(solutionTitle(sol))}</strong>${sol.deployment ? ` <span class="nash-ed-inline-meta">(${escapeHtml(sol.deployment)})</span>` : ''}${sol.role ? ` — ${escapeHtml(ensurePeriod(sol.role))}` : ''}${sol.rationale ? ` ${escapeHtml(ensurePeriod(sol.rationale))}` : ''}
-            </p>
+            <h3 class="nash-ed-narrative-item__title">${escapeHtml(solutionTitle(sol))}</h3>
+            ${sol.role || sol.rationale ? `<p class="nash-ed-p">${[sol.role ? ensurePeriod(sol.role) : '', sol.rationale ? ensurePeriod(sol.rationale) : ''].filter(Boolean).map(escapeHtml).join(' ')}</p>` : ''}
+            ${sol.deployment ? `<p class="nash-ed-narrative-item__meta">${escapeHtml(ensurePeriod(sol.deployment))}</p>` : ''}
           </div>`).join('')}
         </div>
         ${conditional.length ? `<div class="nash-ed-addons-strip">

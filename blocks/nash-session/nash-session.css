@@ -3,6 +3,9 @@
 /* nash-session block — launcher + assessment chat */
 
 .nash-session {
+  --ed-sans: var(--sans, adobe-clean, system-ui, sans-serif);
+  --ed-mono: var(--ed-sans);
+
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -10,6 +13,7 @@
   margin: 0 auto;
   padding: 0 20px;
   box-sizing: border-box;
+  font-family: var(--ed-sans);
 }
 
 /* ── Launcher hero ───────────────────────────────────── */
@@ -9801,7 +9805,7 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 
 .nash-session .nash-ed-subhead {
   font-family: var(--ed-sans);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -9833,11 +9837,28 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 .nash-session .nash-ed-narrative-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
+}
+
+.nash-session .nash-ed-narrative-item__title {
+  margin: 0 0 4px;
+  font-family: var(--ed-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ed-ink);
 }
 
 .nash-session .nash-ed-narrative-item .nash-ed-p {
   margin: 0;
+}
+
+.nash-session .nash-ed-narrative-item__meta {
+  margin: 5px 0 0;
+  font-family: var(--ed-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-ink-3);
 }
 
 .nash-session .nash-ed-narrative-item strong {
@@ -10652,9 +10673,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 
 .nash-session .nash-ed-kicker {
   display: block;
-  font-family: var(--ed-mono);
+  font-family: var(--ed-sans);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-4);
   margin-bottom: 8px;
@@ -10672,10 +10694,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 
 .nash-session .nash-ed-h3 {
   margin: 0 0 12px;
-  font-family: var(--ed-mono);
+  font-family: var(--ed-sans);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ed-ink-3);
 }
@@ -11501,9 +11523,10 @@ html[data-theme='dark'] .nash-team-modal {
 }
 
 .nash-team-modal__kicker {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: #eb1000;
 }
 
@@ -11604,8 +11627,9 @@ html[data-theme='dark'] .nash-team-row {
   flex-shrink: 0;
   padding: 3px 8px;
   border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   background: rgb(0 0 0 / 6%);
@@ -11700,9 +11724,10 @@ html[data-theme='dark'] .nash-team-select {
 
 .nash-team-suggestions__label {
   margin-bottom: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-40, #7c808b);
 }
