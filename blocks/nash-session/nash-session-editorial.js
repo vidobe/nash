@@ -396,23 +396,25 @@ function renderSummaryTab(assessment, view) {
 
       <div class="nash-ed-summary-group" id="ed-programs">
         <div class="nash-ed-subhead">Trials, open pilots &amp; VIP programs</div>
-        <p class="nash-ed-lead-note nash-ed-programs-note">Program availability and eligibility change frequently — always verify with the relevant Adobe product team before offering any trial, pilot, or VIP program to the customer.</p>
-        ${programs.length ? `<div class="nash-ed-narrative-list">
+        ${programs.length ? `<p class="nash-ed-programs-notice">Availability and eligibility change frequently — always verify with the relevant Adobe product team before offering any trial, pilot, or VIP program to the customer.</p>
+        <div class="nash-ed-programs-grid">
           ${programs.map((p) => {
     const sources = normalizeProgramSources(p.source || p.sources || p.url || p.link);
     const primaryLink = sources.find((s) => s.url)?.url || '';
     const nameText = escapeHtml(p.name || p.product);
     const titleHtml = primaryLink
-      ? `<a class="nash-ed-narrative-item__link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${nameText} &nearr;</a>`
+      ? `<a class="nash-ed-program-card__link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${nameText} &nearr;</a>`
       : nameText;
-    const meta = [p.product, formatProgramType(p.type || p.programType || p.category)]
-      .filter(Boolean).join(' · ');
+    const badge = formatProgramType(p.type || p.programType || p.category);
     const body = programBodyText(p);
-    return `<div class="nash-ed-narrative-item">
-            <h3 class="nash-ed-narrative-item__title">${titleHtml}</h3>
-            ${meta ? `<p class="nash-ed-narrative-item__meta">${escapeHtml(meta)}</p>` : ''}
-            ${body ? `<p class="nash-ed-p">${escapeHtml(body)}</p>` : ''}
-          </div>`;
+    return `<article class="nash-ed-program-card">
+            <div class="nash-ed-program-card__head">
+              <h3 class="nash-ed-program-card__title">${titleHtml}</h3>
+              <span class="nash-ed-program-card__badge">${escapeHtml(badge)}</span>
+            </div>
+            ${p.product ? `<div class="nash-ed-program-card__product">${escapeHtml(p.product)}</div>` : ''}
+            ${body ? `<p class="nash-ed-program-card__body">${escapeHtml(body)}</p>` : ''}
+          </article>`;
   }).join('')}
         </div>` : '<p class="nash-ed-lead-note">No active Adobe trials, open pilots, or VIP programs were verified in this run. Check internal Adobe channels or re-run to refresh current program availability.</p>'}
       </div>
