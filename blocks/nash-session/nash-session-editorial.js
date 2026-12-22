@@ -177,8 +177,13 @@ function renderHeroHtml(assessment, view) {
   } else if (reqCount) {
     sourceSummary = `${reqCount} requirements analyzed`;
   }
-  const headline = view.executive?.headline || 'Qualification summary';
-  const archHeadline = view.architecture?.headline || '';
+  const headline = String(view.executive?.headline || 'Qualification summary').trim();
+  const rawArchHeadline = String(view.architecture?.headline || '').trim();
+  const normHead = (s) => s.toLowerCase().replace(/[.!?\s]+$/g, '').trim();
+  const archHeadline = rawArchHeadline
+    && normHead(rawArchHeadline) !== normHead(headline)
+    && !normHead(headline).includes(normHead(rawArchHeadline))
+    ? rawArchHeadline : '';
   const scoreVal = score === null ? '—' : String(score);
   const scoreSub = score === null ? 'UNSCORED' : '/100';
   const verdictMeta = score === null ? verdict : `${verdict} (${score}/100)`;
