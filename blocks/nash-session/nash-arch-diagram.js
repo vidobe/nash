@@ -4,36 +4,37 @@ const FLOW_STAGES = [
   {
     id: 'plan',
     label: 'PLAN & GOVERN',
-    handoff: 'briefs & approvals',
+    handoff: 'briefs',
     re: /\b(workfront|planning|fusion|intake|workflow)\b/i,
   },
   {
     id: 'create',
     label: 'CREATE & GUARDRAIL',
-    handoff: 'approved assets',
+    handoff: 'assets',
     re: /\b(firefly|creative\s+cloud|photoshop|illustrator|indesign|premiere|after\s+effects|lightroom|substance|adobe\s+stock|genstudio|brand\s+intelligence|frame\.io|adobe\s+express|content\s+production)\b/i,
   },
   {
     id: 'manage',
     label: 'MANAGE & DELIVER',
-    handoff: 'governed content',
+    handoff: 'content',
     re: /\b(aem|experience\s+manager|edge\s+delivery|bynder|aprimo|widen|sitecore|tridion|contentful|drupal|dam)\b/i,
   },
   {
     id: 'activate',
     label: 'DECIDE & ACTIVATE',
-    handoff: 'channel events',
+    handoff: 'events',
     re: /\b(pega|journey\s+optimizer|\bajo\b|target|rtcdp|real-time\s+cdp|experience\s+platform|\baep\b|marketo|campaign)\b/i,
   },
   {
     id: 'measure',
     label: 'MEASURE',
     handoff: '',
-    re: /\b(customer\s+journey\s+analytics|\bcja\b|analytics|mix\s+modeler|attribution)\b/i,
+    re: /\b(customer\s+journey\s+analytics|\bcja\b|analytics|mix\s+modeler|attribution|brand\s+visibility|monitoring)\b/i,
   },
 ];
 
 const TRANSVERSAL_RE = /\b(coworker|agent\s+orchestrator|ai\s+assistant)\b/i;
+const FOUNDATION_RE = /\b(salesforce|data\s+platform|kafka|onetrust|consent|identity|sso|idp|sap\b|erp\b|servicenow|crm\b)\b/i;
 
 const FLOW_SIGNAL_RE = /\b(workfront|firefly|brand\s+intelligence|coworker|genstudio|journey\s+optimizer|\bajo\b|customer\s+journey\s+analytics|\bcja\b|rtcdp|real-time\s+cdp|marketo|pega|bynder)\b/i;
 
@@ -251,8 +252,12 @@ function buildFlowSpec(view, solutions, fallbackTitle) {
       pushUnique(transversal, { title, subtitle, tone });
       return;
     }
+    if (sel === 'external' && FOUNDATION_RE.test(`${rawName} ${sol.role || ''}`)) {
+      pushUnique(foundation, { title, subtitle: firstPhrase(subtitle, 64), tone: 'external' });
+      return;
+    }
     const stageId = classifyStage(rawName, sol.role || '');
-    pushUnique(buckets.get(stageId), { title, subtitle: firstPhrase(subtitle, 62), tone });
+    pushUnique(buckets.get(stageId), { title, subtitle: firstPhrase(subtitle, 56), tone });
   });
 
   extractRetainedFromText(view).forEach((item) => {
@@ -463,15 +468,15 @@ function renderFlowHtml(spec) {
 
   const transversalHtml = spec.transversal?.length
     ? `<div class="nash-arch-transversal">
-        <div class="nash-arch-transversal__label">TRANSVERSAL AI · SPANS ALL STAGES</div>
-        <div class="nash-arch-transversal__items" style="--cols:${spec.transversal.length}">
-          ${spec.transversal.map((item) => `
-            <div class="nash-arch-card nash-arch-card--${esc(item.tone)} nash-arch-card--compact">
-              <div class="nash-arch-card__title">${esc(item.title)}</div>
-              ${item.subtitle ? `<div class="nash-arch-card__sub">${esc(item.subtitle)}</div>` : ''}
+        ${spec.transversal.map((item) => `
+          <div class="nash-arch-transversal__item nash-arch-transversal__item--${esc(item.tone)}">
+            <div class="nash-arch-transversal__eyebrow">TRANSVERSAL AI · SPANS ALL STAGES</div>
+            <div class="nash-arch-transversal__row">
+              <span class="nash-arch-transversal__title">${esc(item.title)}</span>
+              ${item.subtitle ? `<span class="nash-arch-transversal__sub">${esc(item.subtitle)}</span>` : ''}
             </div>
-          `).join('')}
-        </div>
+          </div>
+        `).join('')}
       </div>`
     : '';
 
@@ -548,49 +553,54 @@ function wrapLines(text, maxChars, maxLines = 2) {
 
 const SLIDE_TONES = {
   adobe: {
-    fill: '#eb1000', stroke: '#eb1000', dash: '', title: '#ffffff', sub: '#ffe8e6',
+    fill: '#fff3f2', accent: '#eb1000', stroke: '#f5cbc7', dash: '', title: '#111318', sub: '#4a4d55',
   },
   dark: {
-    fill: '#2c2c2c', stroke: '#2c2c2c', dash: '', title: '#ffffff', sub: '#d4d4d8',
+    fill: '#2c2c2c', accent: '#2c2c2c', stroke: '#2c2c2c', dash: '', title: '#ffffff', sub: '#d4d4d8',
   },
   light: {
-    fill: '#ffffff', stroke: '#b8bcc4', dash: '', title: '#111318', sub: '#4a4d55',
+    fill: '#ffffff', accent: '#9a9da6', stroke: '#dcdfe5', dash: '', title: '#111318', sub: '#4a4d55',
   },
   shared: {
-    fill: '#f4f4f6', stroke: '#e5e6ea', dash: '', title: '#111318', sub: '#4a4d55',
+    fill: '#f4f4f6', accent: '#6b707c', stroke: '#e5e6ea', dash: '', title: '#111318', sub: '#4a4d55',
   },
   optional: {
-    fill: '#ffffff', stroke: '#eb1000', dash: '6 5', title: '#111318', sub: '#4a4d55',
+    fill: '#ffffff', accent: '#eb1000', stroke: '#eb1000', dash: '5 4', title: '#111318', sub: '#4a4d55',
   },
   external: {
-    fill: '#f4f5f7', stroke: '#9a9da6', dash: '', title: '#111318', sub: '#4a4d55',
+    fill: '#f5f6f8', accent: '#9a9da6', stroke: '#e2e4ea', dash: '', title: '#111318', sub: '#4a4d55',
   },
 };
 
 const FONT = "'Adobe Clean','DM Sans',system-ui,sans-serif";
 
-function svgCard(x, y, w, h, item, titleSize = 16, subSize = 12.5) {
+function svgCard(x, y, w, h, item, titleSize = 15.5, subSize = 12) {
   const t = SLIDE_TONES[item.tone] || SLIDE_TONES.light;
-  const strokeAttr = t.stroke ? ` stroke="${t.stroke}" stroke-width="1.6"` : '';
+  const strokeAttr = t.stroke ? ` stroke="${t.stroke}" stroke-width="1.2"` : '';
   const dashAttr = t.dash ? ` stroke-dasharray="${t.dash}"` : '';
-  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${t.fill}"${strokeAttr}${dashAttr}/>`];
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${t.fill}"${strokeAttr}${dashAttr}/>`];
+  if (t.accent && !t.dash) {
+    out.push(`<rect x="${x}" y="${y}" width="4" height="${h}" rx="2" fill="${t.accent}"/>`);
+  }
 
-  const titleMax = Math.max(14, Math.floor(w / (titleSize * 0.58)));
-  const subMax = Math.max(16, Math.floor(w / (subSize * 0.58)));
+  const padX = 16;
+  const innerW = w - padX * 2;
+  const titleMax = Math.max(14, Math.floor(innerW / (titleSize * 0.56)));
+  const subMax = Math.max(16, Math.floor(innerW / (subSize * 0.55)));
   const titleLines = wrapLines(item.title, titleMax, 2);
   const subLines = item.subtitle ? wrapLines(item.subtitle, subMax, 2) : [];
   const totalH = titleLines.length * (titleSize + 4)
-    + (subLines.length ? 6 + subLines.length * (subSize + 4) : 0);
+    + (subLines.length ? 5 + subLines.length * (subSize + 4) : 0);
   let ty = y + (h - totalH) / 2 + titleSize;
 
   titleLines.forEach((line) => {
-    out.push(`<text x="${x + w / 2}" y="${ty}" text-anchor="middle" font-family="${FONT}" font-size="${titleSize}" font-weight="700" fill="${t.title}">${esc(line)}</text>`);
+    out.push(`<text x="${x + padX}" y="${ty}" font-family="${FONT}" font-size="${titleSize}" font-weight="700" fill="${t.title}">${esc(line)}</text>`);
     ty += titleSize + 4;
   });
   if (subLines.length) {
-    ty += 4;
+    ty += 3;
     subLines.forEach((line) => {
-      out.push(`<text x="${x + w / 2}" y="${ty}" text-anchor="middle" font-family="${FONT}" font-size="${subSize}" font-weight="400" fill="${t.sub}">${esc(line)}</text>`);
+      out.push(`<text x="${x + padX}" y="${ty}" font-family="${FONT}" font-size="${subSize}" font-weight="400" fill="${t.sub}">${esc(line)}</text>`);
       ty += subSize + 4;
     });
   }
@@ -636,88 +646,72 @@ function buildFlowDiagramSvg(spec) {
   const parts = [];
   svgHeaderAndLegend(parts, spec.title, W, M);
 
-  let topY = 122;
+  let topY = 118;
   if (spec.actors) {
-    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="42" rx="10" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.2"/>`);
-    parts.push(`<text x="${M + 18}" y="${topY + 26}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="1">TEAMS</text>`);
-    parts.push(`<text x="${M + 96}" y="${topY + 26}" font-family="${FONT}" font-size="14.5" font-weight="600" fill="#111318">${esc(spec.actors)}</text>`);
-    topY += 56;
+    parts.push(`<text x="${M}" y="${topY + 14}" font-family="${FONT}" font-size="11.5" font-weight="700" fill="#6b707c" letter-spacing="1">TEAMS</text>`);
+    parts.push(`<text x="${M + 68}" y="${topY + 14}" font-family="${FONT}" font-size="14" font-weight="500" fill="#111318">${esc(spec.actors)}</text>`);
+    topY += 32;
   }
 
   if (spec.transversal?.length) {
-    const tH = 74;
-    const tLabelW = 224;
-    const tBodyX = M + tLabelW;
-    const tBodyW = W - M * 2 - tLabelW;
-    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="${tH}" rx="12" fill="#fff5f4" stroke="#eb1000" stroke-width="1.5"/>`);
-    parts.push(`<text x="${M + 18}" y="${topY + 33}" font-family="${FONT}" font-size="11.5" font-weight="700" fill="#eb1000" letter-spacing="0.8">TRANSVERSAL AI</text>`);
-    parts.push(`<text x="${M + 18}" y="${topY + 50}" font-family="${FONT}" font-size="11" font-weight="500" fill="#6b707c">Spans all stages ↓</text>`);
-
-    const tc = spec.transversal.length;
-    const tGap = 12;
-    const tCardW = (tBodyW - 12 - tGap * (tc - 1)) / tc;
-    spec.transversal.forEach((item, ti) => {
-      const tx = tBodyX + ti * (tCardW + tGap);
-      parts.push(svgCard(tx, topY + 10, tCardW, tH - 20, item, 15, 12));
-    });
-    topY += tH + 16;
+    const tH = 56;
+    const item = spec.transversal[0];
+    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="${tH}" rx="8" fill="#fff3f2" stroke="#f5cbc7" stroke-width="1.2"/>`);
+    parts.push(`<rect x="${M}" y="${topY}" width="4" height="${tH}" rx="2" fill="#eb1000"/>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 21}" font-family="${FONT}" font-size="10.5" font-weight="700" fill="#eb1000" letter-spacing="0.9">TRANSVERSAL AI · SPANS ALL STAGES</text>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 42}" font-family="${FONT}" font-size="15" font-weight="700" fill="#111318">${esc(item.title)}</text>`);
+    if (item.subtitle) {
+      const subX = M + 28 + item.title.length * 8.6;
+      parts.push(`<text x="${subX}" y="${topY + 42}" font-family="${FONT}" font-size="13" font-weight="400" fill="#4a4d55">${esc(item.subtitle)}</text>`);
+    }
+    topY += tH + 22;
   }
 
   const hasFoundation = spec.foundation?.length > 0;
-  const foundationH = hasFoundation ? 104 : 0;
-  const stagesH = 816 - topY - (hasFoundation ? foundationH + 22 : 0);
+  const foundationH = hasFoundation ? 96 : 0;
+  const stagesH = 816 - topY - (hasFoundation ? foundationH + 24 : 0);
   const n = spec.stages.length;
-  const gapW = n > 4 ? 38 : 48;
+  const gapW = n > 4 ? 34 : 44;
   const colW = (W - M * 2 - gapW * (n - 1)) / n;
 
   spec.stages.forEach((stage, idx) => {
     const cx = M + idx * (colW + gapW);
-    parts.push(`<rect x="${cx}" y="${topY}" width="${colW}" height="${stagesH}" rx="14" fill="#fafafb" stroke="#e5e6ea" stroke-width="1.3"/>`);
-    parts.push(`<circle cx="${cx + 22}" cy="${topY + 26}" r="11" fill="#111318"/>`);
-    parts.push(`<text x="${cx + 22}" y="${topY + 30}" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="700" fill="#ffffff">${idx + 1}</text>`);
-    parts.push(`<text x="${cx + 42}" y="${topY + 30}" font-family="${FONT}" font-size="12" font-weight="700" fill="#4a4d55" letter-spacing="0.8">${esc(stage.label)}</text>`);
+    parts.push(`<circle cx="${cx + 11}" cy="${topY + 12}" r="10" fill="#111318"/>`);
+    parts.push(`<text x="${cx + 11}" y="${topY + 16}" text-anchor="middle" font-family="${FONT}" font-size="11" font-weight="700" fill="#ffffff">${idx + 1}</text>`);
+    parts.push(`<text x="${cx + 28}" y="${topY + 16}" font-family="${FONT}" font-size="11.5" font-weight="700" fill="#4a4d55" letter-spacing="0.8">${esc(stage.label)}</text>`);
+    parts.push(`<line x1="${cx}" y1="${topY + 30}" x2="${cx + colW}" y2="${topY + 30}" stroke="#dcdfe5" stroke-width="1.2"/>`);
 
-    const pad = 14;
     const cardGap = 12;
-    const availH = stagesH - 54 - pad;
+    const availH = stagesH - 44;
     const count = stage.items.length;
-    const cardH = Math.min(138, (availH - cardGap * (count - 1)) / count);
-    const totalCardsH = count * cardH + cardGap * (count - 1);
-    const startCardY = topY + 52 + Math.max(0, (availH - totalCardsH) / 2);
+    const cardH = Math.min(116, (availH - cardGap * (count - 1)) / count);
 
     stage.items.forEach((item, ci) => {
-      const cy = startCardY + ci * (cardH + cardGap);
-      parts.push(svgCard(cx + pad, cy, colW - pad * 2, cardH, item, 15.5, 12));
+      const cy = topY + 44 + ci * (cardH + cardGap);
+      parts.push(svgCard(cx, cy, colW, cardH, item, 15, 12));
     });
 
     if (idx < n - 1) {
       const ax = cx + colW + gapW / 2;
-      const ay = topY + stagesH / 2;
-      parts.push(`<path d="M${ax - 12} ${ay - 4} L${ax + 2} ${ay - 4} L${ax + 2} ${ay - 10} L${ax + 12} ${ay} L${ax + 2} ${ay + 10} L${ax + 2} ${ay + 4} L${ax - 12} ${ay + 4} Z" fill="#6b707c"/>`);
+      const ay = topY + 100;
+      parts.push(`<path d="M${ax - 10} ${ay - 3} L${ax + 2} ${ay - 3} L${ax + 2} ${ay - 8} L${ax + 10} ${ay} L${ax + 2} ${ay + 8} L${ax + 2} ${ay + 3} L${ax - 10} ${ay + 3} Z" fill="#9a9da6"/>`);
       if (stage.handoff) {
-        const hl = wrapLines(stage.handoff, 12, 2);
-        hl.forEach((line, li) => {
-          parts.push(`<text x="${ax}" y="${ay + 24 + li * 13}" text-anchor="middle" font-family="${FONT}" font-size="10.5" font-weight="600" fill="#6b707c">${esc(line)}</text>`);
-        });
+        parts.push(`<text x="${ax}" y="${ay + 22}" text-anchor="middle" font-family="${FONT}" font-size="10.5" font-weight="500" fill="#6b707c">${esc(stage.handoff)}</text>`);
       }
     }
   });
 
   if (hasFoundation) {
-    const fy = topY + stagesH + 20;
-    const fLabelW = 200;
-    const fBodyX = M + fLabelW;
-    const fBodyW = W - M * 2 - fLabelW;
-    parts.push(`<rect x="${M}" y="${fy}" width="${W - M * 2}" height="${foundationH}" rx="12" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.3"/>`);
-    parts.push(`<text x="${M + 18}" y="${fy + 46}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="0.8">FOUNDATION &amp;</text>`);
-    parts.push(`<text x="${M + 18}" y="${fy + 64}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="0.8">SYSTEMS OF RECORD</text>`);
+    const fy = topY + stagesH + 16;
+    parts.push(`<line x1="${M}" y1="${fy}" x2="${W - M}" y2="${fy}" stroke="#dcdfe5" stroke-width="1.2"/>`);
+    parts.push(`<text x="${M}" y="${fy + 22}" font-family="${FONT}" font-size="11" font-weight="700" fill="#6b707c" letter-spacing="0.9">FOUNDATION &amp; SYSTEMS OF RECORD</text>`);
 
     const fc = spec.foundation.length;
     const fGap = 14;
-    const fCardW = (fBodyW - 14 - fGap * (fc - 1)) / fc;
+    const fCardW = (W - M * 2 - fGap * (fc - 1)) / fc;
     spec.foundation.forEach((item, fi) => {
-      const fx = fBodyX + fi * (fCardW + fGap);
-      parts.push(svgCard(fx, fy + 14, fCardW, foundationH - 28, item, 14.5, 11.5));
+      const fx = M + fi * (fCardW + fGap);
+      parts.push(svgCard(fx, fy + 34, fCardW, 64, item, 14, 11.5));
     });
   }
 
