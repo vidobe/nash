@@ -49,7 +49,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '      "competitors": [{ "op": "upsert|remove", "match": "...", "value": { ... } }],',
   '      "deliveryPath": [...],',
   '      "verificationGates": [{ "op": "upsert|remove", "match": "...", "value": { ... } }],',
-  '      "publicReferences": [{ "op": "upsert|remove", "match": "<title or url>", "value": { "title": "...", "url": "https://...", "kind": "customer-story|product-doc|analyst", "relevance": "...", "supports": "..." } }]',
+  '      "publicReferences": [{ "op": "upsert|remove", "match": "<title or url>", "value": { "title": "...", "url": "https://...", "kind": "customer-story|product-documentation|trust-compliance|other", "relevance": "...", "supports": "...", "verification": "...", "limitation": "..." } }]',
   '    }',
   '  }',
   '- Include ONLY the keys inside "patch" that actually change. Omit everything else.',
@@ -250,6 +250,88 @@ function applyDimensionsPatch(existing, dimOps) {
  * untouched sections, re-running deterministic repair + rubric recalculation,
  * and recording an SC override audit entry.
  */
+const VALID_REF_KINDS = new Set([
+  'customer-story', 'product-documentation', 'trust-compliance', 'other',
+]);
+
+function normalizeRefKind(raw) {
+  const k = norm(raw);
+  if (VALID_REF_KINDS.has(k)) return k;
+  if (k.includes('story') || k.includes('case') || k.includes('customer')) return 'customer-story';
+  if (k.includes('doc')) return 'product-documentation';
+  if (k.includes('trust') || k.includes('compliance') || k.includes('security')) {
+    return 'trust-compliance';
+  }
+  return 'other';
+}
+
+function nextPublicRefId(evidence) {
+  const used = new Set((evidence || []).map((e) => norm(e?.id)).filter(Boolean));
+  let n = 1;
+  while (used.has(`p${n}`)) n += 1;
+  return `P${n}`;
+}
+
+function applyPublicReferencesPatch(existingRefs, existingEvidence, ops) {
+  const refs = Array.isArray(existingRefs) ? existingRefs.map((item) => deepClone(item)) : [];
+  const evidence = Array.isArray(existingEvidence)
+    ? existingEvidence.map((item) => deepClone(item)) : [];
+  if (!Array.isArray(ops)) return { publicReferences: refs, evidence };
+
+  ops.forEach((rawOp) => {
+    if (!rawOp || typeof rawOp !== 'object') return;
+    const op = rawOp.op || rawOp.value || rawOp.match ? rawOp : { op: 'upsert', value: rawOp };
+    const action = norm(op.op || (op.match ? 'replace' : 'upsert'));
+    const target = op.match || itemKey(op.value);
+
+    if (action === 'remove') {
+      const idx = refs.findIndex((item) => matchesItem(item, target));
+      if (idx >= 0) refs.splice(idx, 1);
+      return;
+    }
+
+    if (!op.value || typeof op.value !== 'object') return;
+    const val = deepClone(op.value);
+    const url = String(val.url || '').trim();
+    const title = String(val.title || url).trim();
+    if (!url || !title) return;
+
+    const idx = target ? refs.findIndex((item) => matchesItem(item, target)) : -1;
+    const prev = idx >= 0 ? refs[idx] : null;
+    const id = String(val.id || prev?.id || nextPublicRefId(evidence)).trim();
+    const record = {
+      ...(prev || {}),
+      ...val,
+      id,
+      title,
+      url,
+      kind: normalizeRefKind(val.kind || prev?.kind || 'customer-story'),
+      verification: String(
+        val.verification || prev?.verification || 'Verified via live web review in Fluffy.',
+      ).trim(),
+      limitation: String(
+        val.limitation || prev?.limitation
+        || 'Public reference; confirm scope and relevance with the account team.',
+      ).trim(),
+    };
+    if (idx >= 0) refs[idx] = record;
+    else refs.push(record);
+
+    const evIdx = evidence.findIndex((e) => norm(e?.id) === norm(id));
+    const evRecord = {
+      id,
+      type: 'public-source',
+      title,
+      locator: url,
+      summary: String(val.relevance || val.supports || title).trim(),
+    };
+    if (evIdx >= 0) evidence[evIdx] = { ...evidence[evIdx], ...evRecord };
+    else evidence.push(evRecord);
+  });
+
+  return { publicReferences: refs, evidence };
+}
+
 export function applyAssessmentPatch(assessment, patchObj, { author = '', now = Date.now() } = {}) {
   if (!assessment || !isCanonicalAssessment(assessment.assessmentView)) {
     throw new Error('This assessment does not have a structured report to patch.');
@@ -311,11 +393,13 @@ export function applyAssessmentPatch(assessment, patchObj, { author = '', now = 
     appliedKeys.push('verificationGates');
   }
   if (Array.isArray(scoped.publicReferences)) {
-    next.publicReferences = applyListOps(
+    const updated = applyPublicReferencesPatch(
       next.publicReferences,
+      next.evidence,
       scoped.publicReferences,
-      { preserveFields: true },
     );
+    next.publicReferences = updated.publicReferences;
+    next.evidence = updated.evidence;
     appliedKeys.push('publicReferences');
   }
 

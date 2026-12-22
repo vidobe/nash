@@ -234,3 +234,33 @@ test('extractAssessmentPatch strips ```nash-patch JSON fence with trailing info-
   assert.equal(patch.summary, 'Add Dynamic Media to Rabobank AEM Assets scope');
   assert.equal(patch.patch.solutions.length, 1);
 });
+
+test('applyAssessmentPatch upserts publicReferences with companion evidence so repair preserves them', () => {
+  const assessment = sampleAssessment();
+  const patchObj = {
+    summary: 'Add verified public customer stories',
+    reason: 'Verified Adobe customer stories for banking.',
+    changes: [{ label: 'Customer references', detail: 'Add Bankwest' }],
+    patch: {
+      publicReferences: [{
+        op: 'upsert',
+        value: {
+          title: 'Bankwest customer story',
+          url: 'https://business.adobe.com/au/customer-success-stories/bankwest-case-study.html',
+          kind: 'customer-story',
+          relevance: 'Banking-sector Adobe Journey Optimizer & AEM Sites example.',
+        },
+      }],
+    },
+  };
+
+  const result = applyAssessmentPatch(assessment, patchObj);
+  assert.equal(result.nextView.publicReferences.length, 1);
+  assert.equal(result.nextView.publicReferences[0].title, 'Bankwest customer story');
+  assert.equal(result.nextView.publicReferences[0].kind, 'customer-story');
+  const refId = result.nextView.publicReferences[0].id;
+  const ev = result.nextView.evidence.find((e) => e.id === refId);
+  assert.ok(ev);
+  assert.equal(ev.type, 'public-source');
+  assert.equal(ev.locator, result.nextView.publicReferences[0].url);
+});
