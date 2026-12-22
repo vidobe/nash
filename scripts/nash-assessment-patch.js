@@ -39,7 +39,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '        { "op": "upsert", "value": { "name": "...", "selection": "recommended", "role": "...", "rationale": "..." } },',
   '        { "op": "remove", "match": "<existing solution name>" }',
   '      ],',
-  '      "architecture": { "headline": "...", "summary": "...", "recommendation": "..." },',
+  '      "architecture": { "headline": "...", "summary": "...", "recommendation": "<3-paragraph architect recommendation separated by \\\\n\\\\n: what to lead with & coexistence -> scalability & evolution path -> biggest open architectural questions>" },',
   '      "architectureBoundary": "...",',
   '      "executive": { "headline": "...", "summary": "<2-3 paragraph narrative separated by \\\\n\\\\n: customer challenge -> how Adobe solves it & where the value lands -> key boundary/condition>", "recommendation": "...", "bottomLine": "...", "nextSteps": [...], "topRisks": [...],',
   '        "programs": [{ "name": "...", "product": "...", "type": "free-trial|open-pilot|vip|early-access|beta|sandbox", "eligibility": "string", "source": "https://... or plain string", "evidenceRefs": ["E1"] }] },',
@@ -52,7 +52,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '      "publicReferences": [{ "op": "upsert|remove", "match": "<title or url>", "value": { "title": "...", "url": "https://...", "kind": "customer-story|product-documentation|trust-compliance|other", "relevance": "...", "supports": "...", "verification": "...", "limitation": "..." } }]',
   '    }',
   '  }',
-  '- UI section mapping (Summary tab): "Solution Rationale / Why Adobe is the right solution" (intro narrative) = executive.summary; "Why this Adobe stack" (per-product items) = solutions[].role, solutions[].rationale, solutions[].deployment; "Customer references" = publicReferences; "Trials, open pilots & VIP programs" = executive.programs.',
+  '- UI section mapping: Summary tab "Solution Rationale / Why Adobe is the right solution" = executive.summary; "Why this Adobe stack" = solutions[].role/rationale/deployment; "Customer references" = publicReferences; "Trials, open pilots & VIP programs" = executive.programs. Architecture tab "Architecture · Recommendation" = architecture.recommendation (write as a 3-paragraph architect view: what to lead with & coexistence, scalability & future expansion, biggest open architectural questions).',
   '- Include ONLY the keys inside "patch" that actually change. Omit everything else.',
 ].join('\n');
 

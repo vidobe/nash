@@ -9428,7 +9428,6 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 }
 
 .nash-session .nash-ed-hero__title,
-.nash-session .nash-ed-hero__heading-sep,
 .nash-session .nash-ed-hero__assessment-label {
   margin: 0;
   font-family: var(--ed-sans);
@@ -9437,10 +9436,6 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   line-height: 1.15;
   letter-spacing: -0.025em;
   color: var(--ed-ink);
-}
-
-.nash-session .nash-ed-hero__heading-sep {
-  user-select: none;
 }
 
 .nash-session .nash-ed-hero__assessment-name {

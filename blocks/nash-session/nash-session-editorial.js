@@ -227,7 +227,6 @@ function renderHeroHtml(assessment, view) {
 
     <div class="nash-ed-hero__heading">
       <h1 class="nash-ed-hero__title nash-session-assess-title">${escapeHtml(company)}</h1>
-      <span class="nash-ed-hero__heading-sep" aria-hidden="true">&mdash;</span>
       <div class="nash-ed-hero__assessment-name">
         <span class="nash-ed-hero__assessment-label${canRename ? ' is-editable' : ''}" data-ed-assessment-name${canRename ? ' title="Click to rename assessment"' : ''}>${escapeHtml(assessName)}</span>
         ${canRename ? `<button type="button" class="nash-ed-hero__rename-btn" data-ed-rename aria-label="Rename assessment" title="Rename assessment">
@@ -627,12 +626,19 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
     aiDetail && (aiDetail.takeaway || aiDetail.scoreRationale || aiCriteria.length),
   );
 
+  const splitArchParagraphs = (raw) => {
+    const text = String(raw || '').trim();
+    if (!text) return [];
+    const blocks = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+    if (blocks.length > 1) return blocks;
+    return [text];
+  };
   const archParagraphs = (() => {
     const sum = String(arch.summary || '').trim();
     const rec = String(arch.recommendation || '').trim();
     if (!sum && !rec) return [];
-    if (!sum) return [rec];
-    if (!rec) return [sum];
+    if (!sum) return splitArchParagraphs(rec);
+    if (!rec) return splitArchParagraphs(sum);
     const tokens = (s) => new Set(
       s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4),
     );
@@ -640,8 +646,8 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
     const b = tokens(rec);
     const shared = [...a].filter((w) => b.has(w)).length;
     const minSize = Math.min(a.size, b.size) || 1;
-    if (shared / minSize >= 0.35) return [rec.length >= sum.length ? rec : sum];
-    return [sum, rec];
+    if (shared / minSize >= 0.35) return splitArchParagraphs(rec.length >= sum.length ? rec : sum);
+    return [...splitArchParagraphs(sum), ...splitArchParagraphs(rec)];
   })();
 
   const html = `
