@@ -39,7 +39,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '        { "op": "upsert", "value": { "name": "...", "selection": "recommended", "role": "...", "rationale": "..." } },',
   '        { "op": "remove", "match": "<existing solution name>" }',
   '      ],',
-  '      "architecture": { "headline": "...", "summary": "...", "recommendation": "<3-paragraph architect recommendation separated by \\\\n\\\\n: what to lead with & coexistence -> scalability & evolution path -> biggest open architectural questions>" },',
+  '      "architecture": { "headline": "...", "summary": "...", "recommendation": "<3-paragraph architect recommendation separated by \\\\n\\\\n: what to lead with & coexistence -> scalability & evolution path -> biggest open architectural questions>", "diagram": { "title": "...", "layers": [{ "label": "USERS|EXPERIENCE & WORKFLOW|SHARED & GOVERNANCE|OPTIONAL / FUTURE|SYSTEMS OF RECORD", "container": "plain|band|shared", "items": [{ "title": "...", "subtitle": "...", "tone": "adobe|dark|light|shared|optional|external" }] }], "footnote": "..." } },',
   '      "architectureBoundary": "...",',
   '      "executive": { "headline": "...", "summary": "<2-3 paragraph narrative separated by \\\\n\\\\n: customer challenge -> how Adobe solves it & where the value lands -> key boundary/condition>", "recommendation": "...", "bottomLine": "...", "nextSteps": [...], "topRisks": [...],',
   '        "programs": [{ "name": "...", "product": "...", "type": "free-trial|open-pilot|vip|early-access|beta|sandbox", "eligibility": "string", "source": "https://... or plain string", "evidenceRefs": ["E1"] }] },',

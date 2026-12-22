@@ -10,6 +10,7 @@ import { assessmentScore } from '../../scripts/nash-scoring.js';
 import { ratingsWithoutEvidence, verdictForScore } from '../../scripts/nash-rubric.js';
 import { isCustomerShareableUrl } from '../../scripts/nash-assessment-contract.js';
 import { renderTeamHeaderHtml } from './nash-session-team.js';
+import { exportArchSpecSlide, renderArchDiagramHtml } from './nash-arch-diagram.js';
 import { referenceKind, solutionSelection } from '../../scripts/nash-assessment-view.js';
 import { assessmentTitle } from '../../scripts/da-doc.js';
 
@@ -650,12 +651,14 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
     return [...splitArchParagraphs(sum), ...splitArchParagraphs(rec)];
   })();
 
+  const layeredDiagramHtml = renderArchDiagramHtml(view) || archDiagramHtml || '';
+
   const html = `
     <section class="nash-ed-section" id="ed-arch-rec">
       <span class="nash-ed-kicker">Architecture · Recommendation</span>
       <h2 class="nash-ed-h2">${escapeHtml(arch.headline || 'Target architecture')}</h2>
       ${archParagraphs.map((p) => `<p class="nash-ed-p">${escapeHtml(p)}</p>`).join('')}
-      ${archDiagramHtml || ''}
+      ${layeredDiagramHtml}
     </section>
 
     ${recommended.length ? `<section class="nash-ed-section" id="ed-arch-recommended">
@@ -1326,6 +1329,19 @@ export function wireEditorialReport(block, {
         // eslint-disable-next-line no-unused-expressions
         target.offsetWidth;
         target.classList.add('is-highlighted');
+      }
+      return;
+    }
+    const archExportBtn = event.target.closest('[data-arch-export]');
+    if (archExportBtn) {
+      const host = archExportBtn.closest('[data-arch-diagram]');
+      try {
+        const spec = JSON.parse(host?.dataset?.archSpec || 'null');
+        const fmt = archExportBtn.dataset.archExport || 'png';
+        const slug = report.querySelector('.nash-ed-hero__title')?.textContent?.trim() || 'architecture';
+        exportArchSpecSlide(spec, fmt, slug);
+      } catch {
+        // ignore malformed spec
       }
       return;
     }

@@ -42,6 +42,17 @@ export function assessmentContractTemplate() {
       summary: '<concise one-sentence baseline summary>',
       status: 'Provisional architecture',
       recommendation: '<3-paragraph architect recommendation separated by \\n\\n: (1) what to lead with in Phase 1, how the anchor components connect, and clean integration boundaries with retained customer systems; (2) scalability across business units/markets/channels/volume and how conditional add-ons plug in later without re-architecting; (3) the 2-3 biggest architectural open questions (integration, identity, data residency, governance, or API limits) to resolve first with gate IDs>',
+      diagram: {
+        title: '<short slide title>',
+        layers: [
+          { label: 'USERS', container: 'plain', items: [{ title: '<teams/channels>', subtitle: '<concise scope>', tone: 'light' }] },
+          { label: 'EXPERIENCE & WORKFLOW', container: 'band', items: [{ title: '<recommended Adobe product>', subtitle: '<concise role>', tone: 'adobe' }] },
+          { label: 'SHARED & GOVERNANCE', container: 'shared', items: [{ title: '<SSO / governance / APIs / audit>', subtitle: '<concise rule>', tone: 'shared' }] },
+          { label: 'OPTIONAL / FUTURE', container: 'plain', items: [{ title: '<conditional add-on>', subtitle: '<trigger/scope>', tone: 'optional' }] },
+          { label: 'SYSTEMS OF RECORD', container: 'plain', items: [{ title: '<retained incumbent>', subtitle: 'stays system of record — not replaced', tone: 'external' }] },
+        ],
+        footnote: '<one-sentence architectural takeaway>',
+      },
       legacyExceptions: [],
     },
     architectureBoundary: '<Adobe responsibilities versus customer identity, sensitive data, execution and channels>',
