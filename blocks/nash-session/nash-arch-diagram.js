@@ -5,13 +5,13 @@ const FLOW_STAGES = [
     id: 'plan',
     label: 'PLAN & GOVERN',
     handoff: 'briefs & approvals',
-    re: /\b(workfront|coworker|planning|fusion|intake|workflow)\b/i,
+    re: /\b(workfront|planning|fusion|intake|workflow)\b/i,
   },
   {
     id: 'create',
     label: 'CREATE & GUARDRAIL',
     handoff: 'approved assets',
-    re: /\b(firefly|genstudio|brand\s+intelligence|creative\s+cloud|frame\.io|express|content\s+production)\b/i,
+    re: /\b(firefly|creative\s+cloud|photoshop|illustrator|indesign|premiere|after\s+effects|lightroom|substance|adobe\s+stock|genstudio|brand\s+intelligence|frame\.io|adobe\s+express|content\s+production)\b/i,
   },
   {
     id: 'manage',
@@ -32,6 +32,8 @@ const FLOW_STAGES = [
     re: /\b(customer\s+journey\s+analytics|\bcja\b|analytics|mix\s+modeler|attribution)\b/i,
   },
 ];
+
+const TRANSVERSAL_RE = /\b(coworker|agent\s+orchestrator|ai\s+assistant)\b/i;
 
 const FLOW_SIGNAL_RE = /\b(workfront|firefly|brand\s+intelligence|coworker|genstudio|journey\s+optimizer|\bajo\b|customer\s+journey\s+analytics|\bcja\b|rtcdp|real-time\s+cdp|marketo|pega|bynder)\b/i;
 
@@ -120,9 +122,11 @@ function toneForSelection(selection) {
   return 'adobe';
 }
 
-function classifyStage(text) {
-  const found = FLOW_STAGES.find((stage) => stage.re.test(text));
-  return found ? found.id : 'plan';
+function classifyStage(rawName, role = '') {
+  const byName = FLOW_STAGES.find((stage) => stage.re.test(rawName));
+  if (byName) return byName.id;
+  const byRole = FLOW_STAGES.find((stage) => stage.re.test(role));
+  return byRole ? byRole.id : 'plan';
 }
 
 function extractRetainedFromText(view) {
@@ -160,6 +164,16 @@ function normalizeCustomDiagram(raw, fallbackTitle) {
       }))
       .filter((st) => st.items.length);
     if (!stages.length) return null;
+    const transversal = Array.isArray(raw.transversal)
+      ? raw.transversal
+        .filter((it) => it && it.title)
+        .slice(0, 3)
+        .map((it) => ({
+          title: shortName(it.title),
+          subtitle: firstPhrase(it.subtitle || '', 96),
+          tone: ['adobe', 'optional', 'external', 'light'].includes(it.tone) ? it.tone : 'adobe',
+        }))
+      : [];
     const foundation = Array.isArray(raw.foundation)
       ? raw.foundation
         .filter((it) => it && it.title)
@@ -174,6 +188,7 @@ function normalizeCustomDiagram(raw, fallbackTitle) {
       layout: 'flow',
       title,
       actors: String(raw.actors || '').trim(),
+      transversal,
       stages,
       foundation,
       footnote,
@@ -213,6 +228,7 @@ function normalizeCustomDiagram(raw, fallbackTitle) {
 function buildFlowSpec(view, solutions, fallbackTitle) {
   const company = view.meta?.company || 'Customer';
   const buckets = new Map(FLOW_STAGES.map((st) => [st.id, []]));
+  const transversal = [];
   const foundation = [];
   const seen = new Set();
 
@@ -229,10 +245,14 @@ function buildFlowSpec(view, solutions, fallbackTitle) {
     const rawName = sol.product || sol.name || '';
     if (!rawName) return;
     const title = shortName(rawName);
-    const subtitle = firstPhrase(sol.role || sol.deployment || sol.rationale, 62);
+    const subtitle = firstPhrase(sol.role || sol.deployment || sol.rationale, 84);
     const tone = toneForSelection(sel);
-    const stageId = classifyStage(`${rawName} ${sol.role || ''}`);
-    pushUnique(buckets.get(stageId), { title, subtitle, tone });
+    if (TRANSVERSAL_RE.test(rawName)) {
+      pushUnique(transversal, { title, subtitle, tone });
+      return;
+    }
+    const stageId = classifyStage(rawName, sol.role || '');
+    pushUnique(buckets.get(stageId), { title, subtitle: firstPhrase(subtitle, 62), tone });
   });
 
   extractRetainedFromText(view).forEach((item) => {
@@ -273,6 +293,7 @@ function buildFlowSpec(view, solutions, fallbackTitle) {
     layout: 'flow',
     title: fallbackTitle,
     actors: `${company} Marketing, Creative, Compliance & Operations Teams`,
+    transversal,
     stages,
     foundation: foundation.slice(0, 3),
     footnote,
@@ -440,7 +461,21 @@ function renderFlowHtml(spec) {
       </div>`
     : '';
 
-  return `${actorsHtml}<div class="nash-arch-stages">${stagesHtml}</div>${foundationHtml}`;
+  const transversalHtml = spec.transversal?.length
+    ? `<div class="nash-arch-transversal">
+        <div class="nash-arch-transversal__label">TRANSVERSAL AI · SPANS ALL STAGES</div>
+        <div class="nash-arch-transversal__items" style="--cols:${spec.transversal.length}">
+          ${spec.transversal.map((item) => `
+            <div class="nash-arch-card nash-arch-card--${esc(item.tone)} nash-arch-card--compact">
+              <div class="nash-arch-card__title">${esc(item.title)}</div>
+              ${item.subtitle ? `<div class="nash-arch-card__sub">${esc(item.subtitle)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>`
+    : '';
+
+  return `${actorsHtml}${transversalHtml}<div class="nash-arch-stages">${stagesHtml}</div>${foundationHtml}`;
 }
 
 function renderStackHtml(spec) {
@@ -603,10 +638,29 @@ function buildFlowDiagramSvg(spec) {
 
   let topY = 122;
   if (spec.actors) {
-    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="46" rx="10" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.2"/>`);
-    parts.push(`<text x="${M + 18}" y="${topY + 28}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="1">TEAMS</text>`);
-    parts.push(`<text x="${M + 96}" y="${topY + 28}" font-family="${FONT}" font-size="15" font-weight="600" fill="#111318">${esc(spec.actors)}</text>`);
-    topY += 66;
+    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="42" rx="10" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.2"/>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 26}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="1">TEAMS</text>`);
+    parts.push(`<text x="${M + 96}" y="${topY + 26}" font-family="${FONT}" font-size="14.5" font-weight="600" fill="#111318">${esc(spec.actors)}</text>`);
+    topY += 56;
+  }
+
+  if (spec.transversal?.length) {
+    const tH = 74;
+    const tLabelW = 224;
+    const tBodyX = M + tLabelW;
+    const tBodyW = W - M * 2 - tLabelW;
+    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="${tH}" rx="12" fill="#fff5f4" stroke="#eb1000" stroke-width="1.5"/>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 33}" font-family="${FONT}" font-size="11.5" font-weight="700" fill="#eb1000" letter-spacing="0.8">TRANSVERSAL AI</text>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 50}" font-family="${FONT}" font-size="11" font-weight="500" fill="#6b707c">Spans all stages ↓</text>`);
+
+    const tc = spec.transversal.length;
+    const tGap = 12;
+    const tCardW = (tBodyW - 12 - tGap * (tc - 1)) / tc;
+    spec.transversal.forEach((item, ti) => {
+      const tx = tBodyX + ti * (tCardW + tGap);
+      parts.push(svgCard(tx, topY + 10, tCardW, tH - 20, item, 15, 12));
+    });
+    topY += tH + 16;
   }
 
   const hasFoundation = spec.foundation?.length > 0;

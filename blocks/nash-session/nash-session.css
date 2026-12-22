@@ -11996,6 +11996,29 @@ html[data-theme='dark'] .nash-team-copy-btn {
   color: var(--ed-ink);
 }
 
+.nash-session .nash-arch-transversal {
+  margin-bottom: 14px;
+  padding: 10px 14px 12px;
+  border: 1.5px solid #eb1000;
+  border-radius: 12px;
+  background: rgb(235 16 0 / 5%);
+}
+
+.nash-session .nash-arch-transversal__label {
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #eb1000;
+}
+
+.nash-session .nash-arch-transversal__items {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 10px;
+}
+
 .nash-session .nash-arch-stages {
   display: flex;
   align-items: stretch;

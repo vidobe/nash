@@ -46,6 +46,7 @@ export function assessmentContractTemplate() {
         layout: '<flow (Content Supply Chain / MarTech lifecycle left-to-right) | stack (Web / Experience Delivery top-to-bottom)>',
         title: '<short slide title>',
         actors: '<for flow: customer teams using the workflow>',
+        transversal: [{ title: '<transversal AI assistant spanning all stages e.g. CX Enterprise Coworker>', subtitle: '<concise scope>', tone: '<adobe|optional>' }],
         stages: [
           {
             label: '<stage name e.g. PLAN & GOVERN | CREATE & GUARDRAIL | MANAGE ASSETS | DECIDE & ACTIVATE | MEASURE>',
