@@ -289,13 +289,20 @@ function renderSummaryTab(assessment, view) {
       }
       return '';
     };
-    return pick(p.eligibility)
-      || pick(p.summary)
-      || pick(p.details)
-      || pick(p.description)
-      || pick(p.notes)
-      || pick(p.caveats)
-      || '';
+    const parts = [
+      pick(p.eligibility),
+      pick(p.availability),
+      pick(p.status),
+      pick(p.summary),
+      pick(p.rationale),
+      pick(p.relevance),
+      pick(p.details),
+      pick(p.description),
+      pick(p.caveats),
+      pick(p.notes),
+      pick(p.requirements),
+    ].filter(Boolean);
+    return [...new Set(parts)].join(' ');
   };
 
   const rationaleSource = exec.summary || arch.summary || '';
@@ -389,30 +396,22 @@ function renderSummaryTab(assessment, view) {
 
       <div class="nash-ed-summary-group" id="ed-programs">
         <div class="nash-ed-subhead">Trials, open pilots &amp; VIP programs</div>
-        ${programs.length ? `<div class="nash-ed-stack-list">
+        <p class="nash-ed-lead-note nash-ed-programs-note">Program availability and eligibility change frequently — always verify with the relevant Adobe product team before offering any trial, pilot, or VIP program to the customer.</p>
+        ${programs.length ? `<div class="nash-ed-narrative-list">
           ${programs.map((p) => {
     const sources = normalizeProgramSources(p.source || p.sources || p.url || p.link);
     const primaryLink = sources.find((s) => s.url)?.url || '';
+    const nameText = escapeHtml(p.name || p.product);
     const titleHtml = primaryLink
-      ? `<a class="nash-ed-link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name || p.product)} &nearr;</a>`
-      : escapeHtml(p.name || p.product);
+      ? `<a class="nash-ed-narrative-item__link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${nameText} &nearr;</a>`
+      : nameText;
     const meta = [p.product, formatProgramType(p.type || p.programType || p.category)]
       .filter(Boolean).join(' · ');
     const body = programBodyText(p);
-    const sourceLinks = sources.map((s) => (s.url
-      ? `<a class="nash-ed-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.label)} &nearr;</a>`
-      : escapeHtml(s.label))).filter(Boolean);
-    const showSources = sourceLinks.length
-      && !(sourceLinks.length === 1 && primaryLink && sources[0].label === primaryLink);
-    return `<div class="nash-ed-stack-row">
-            <div class="nash-ed-stack-row__left">
-              <strong>${titleHtml}</strong>
-              <span>${escapeHtml(meta)}</span>
-            </div>
-            <div class="nash-ed-stack-row__right">
-              ${body ? `<p>${escapeHtml(body)}</p>` : ''}
-              ${showSources ? `<p class="nash-ed-lead-note${body ? ' nash-ed-mt-xs' : ''}">Source: ${sourceLinks.join(' &middot; ')}</p>` : ''}
-            </div>
+    return `<div class="nash-ed-narrative-item">
+            <h3 class="nash-ed-narrative-item__title">${titleHtml}</h3>
+            ${meta ? `<p class="nash-ed-narrative-item__meta">${escapeHtml(meta)}</p>` : ''}
+            ${body ? `<p class="nash-ed-p">${escapeHtml(body)}</p>` : ''}
           </div>`;
   }).join('')}
         </div>` : '<p class="nash-ed-lead-note">No active Adobe trials, open pilots, or VIP programs were verified in this run. Check internal Adobe channels or re-run to refresh current program availability.</p>'}

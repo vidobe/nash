@@ -9849,12 +9849,26 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   color: var(--ed-ink);
 }
 
+.nash-session .nash-ed-narrative-item__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.nash-session .nash-ed-narrative-item__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nash-session .nash-ed-programs-note {
+  margin: 0 0 18px;
+}
+
 .nash-session .nash-ed-narrative-item .nash-ed-p {
-  margin: 0;
+  margin: 4px 0 0;
 }
 
 .nash-session .nash-ed-narrative-item__meta {
-  margin: 5px 0 0;
+  margin: 2px 0 0;
   font-family: var(--ed-sans);
   font-size: 13px;
   line-height: 1.5;
