@@ -1218,7 +1218,32 @@ export function wireEditorialReport(block, {
     }
   };
 
-  const switchEdTab = (tabId, { pendingTarget = null, scrollTop = true } = {}) => {
+  const persistTabHash = (tabId) => {
+    try {
+      const url = new URL(window.location.href);
+      url.hash = tabId && tabId !== 'summary' ? `#${tabId}` : '';
+      window.history.replaceState(window.history.state, '', url);
+    } catch {
+      // ignore history errors in restricted frames
+    }
+  };
+
+  const readTabFromUrl = () => {
+    try {
+      const fromHash = (window.location.hash || '').replace(/^#/, '').trim();
+      if (EDITORIAL_TABS.some((t) => t.id === fromHash)) return fromHash;
+      const fromQuery = new URLSearchParams(window.location.search).get('tab') || '';
+      if (EDITORIAL_TABS.some((t) => t.id === fromQuery)) return fromQuery;
+    } catch {
+      // ignore malformed URL
+    }
+    return 'summary';
+  };
+
+  const switchEdTab = (
+    tabId,
+    { pendingTarget = null, scrollTop = true, updateUrl = true } = {},
+  ) => {
     const targetPanel = report.querySelector(`.nash-ed-tabpanel[data-ed-panel="${CSS.escape(tabId)}"]`);
     if (!targetPanel) return;
 
@@ -1246,6 +1271,7 @@ export function wireEditorialReport(block, {
     const hero = report.querySelector('.nash-ed-hero');
     if (hero) hero.hidden = tabId !== 'summary';
 
+    if (updateUrl) persistTabHash(tabId);
     onTabChange(tabId);
 
     if (pendingTarget) {
@@ -1453,5 +1479,15 @@ export function wireEditorialReport(block, {
   }
   window.addEventListener('scroll', updateScrollProgress, { passive: true, signal });
   window.addEventListener('resize', updateScrollProgress, { passive: true, signal });
-  updateScrollProgress();
+  window.addEventListener('hashchange', () => {
+    const hashTab = readTabFromUrl();
+    switchEdTab(hashTab, { scrollTop: false, updateUrl: false });
+  }, { signal });
+
+  const initialTab = readTabFromUrl();
+  if (initialTab !== 'summary') {
+    switchEdTab(initialTab, { scrollTop: false, updateUrl: false });
+  } else {
+    updateScrollProgress();
+  }
 }
