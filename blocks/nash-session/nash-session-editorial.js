@@ -250,9 +250,53 @@ function renderSummaryTab(assessment, view) {
     'free-trial': 'Free trial',
     'open-pilot': 'Open pilot',
     'vip-program': 'VIP program',
+    vip: 'VIP program',
     'early-access': 'Early access',
+    beta: 'Beta',
     sandbox: 'Sandbox',
-  }[String(type || '').toLowerCase()] || 'Program');
+  }[String(type || '').toLowerCase()] || (type ? String(type) : 'Program'));
+
+  const normalizeProgramSources = (raw) => {
+    if (!raw) return [];
+    const items = Array.isArray(raw) ? raw : [raw];
+    const out = [];
+    items.forEach((entry) => {
+      if (!entry) return;
+      if (typeof entry === 'string') {
+        const text = entry.trim();
+        if (text) out.push({ label: text, url: isCustomerShareableUrl(text) ? text : '' });
+        return;
+      }
+      if (typeof entry === 'object') {
+        const rawUrl = String(entry.url || entry.href || entry.link || '').trim();
+        const url = isCustomerShareableUrl(rawUrl) ? rawUrl : '';
+        const label = String(
+          entry.title || entry.name || entry.label || entry.source || entry.channel
+          || rawUrl || '',
+        ).trim();
+        if (label || url) out.push({ label: label || url, url });
+      }
+    });
+    return out;
+  };
+
+  const programBodyText = (p) => {
+    const pick = (v) => {
+      if (!v) return '';
+      if (typeof v === 'string') return v.trim();
+      if (Array.isArray(v)) {
+        return v.map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean).join(' ');
+      }
+      return '';
+    };
+    return pick(p.eligibility)
+      || pick(p.summary)
+      || pick(p.details)
+      || pick(p.description)
+      || pick(p.notes)
+      || pick(p.caveats)
+      || '';
+  };
 
   const rationaleSource = exec.summary || arch.summary || '';
   const rationaleParagraphs = String(rationaleSource)
@@ -347,19 +391,27 @@ function renderSummaryTab(assessment, view) {
         <div class="nash-ed-subhead">Trials, open pilots &amp; VIP programs</div>
         ${programs.length ? `<div class="nash-ed-stack-list">
           ${programs.map((p) => {
-    const hasLink = isCustomerShareableUrl(p.source);
-    const titleHtml = hasLink
-      ? `<a class="nash-ed-link" href="${escapeHtml(p.source)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name || p.product)} &nearr;</a>`
+    const sources = normalizeProgramSources(p.source || p.sources || p.url || p.link);
+    const primaryLink = sources.find((s) => s.url)?.url || '';
+    const titleHtml = primaryLink
+      ? `<a class="nash-ed-link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name || p.product)} &nearr;</a>`
       : escapeHtml(p.name || p.product);
-    const meta = [p.product, formatProgramType(p.type)].filter(Boolean).join(' · ');
+    const meta = [p.product, formatProgramType(p.type || p.programType || p.category)]
+      .filter(Boolean).join(' · ');
+    const body = programBodyText(p);
+    const sourceLinks = sources.map((s) => (s.url
+      ? `<a class="nash-ed-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.label)} &nearr;</a>`
+      : escapeHtml(s.label))).filter(Boolean);
+    const showSources = sourceLinks.length
+      && !(sourceLinks.length === 1 && primaryLink && sources[0].label === primaryLink);
     return `<div class="nash-ed-stack-row">
             <div class="nash-ed-stack-row__left">
               <strong>${titleHtml}</strong>
               <span>${escapeHtml(meta)}</span>
             </div>
             <div class="nash-ed-stack-row__right">
-              <p>${escapeHtml(p.eligibility || '')}</p>
-              ${!hasLink && p.source ? `<p class="nash-ed-lead-note nash-ed-mt-xs">Source: ${escapeHtml(p.source)}</p>` : ''}
+              ${body ? `<p>${escapeHtml(body)}</p>` : ''}
+              ${showSources ? `<p class="nash-ed-lead-note${body ? ' nash-ed-mt-xs' : ''}">Source: ${sourceLinks.join(' &middot; ')}</p>` : ''}
             </div>
           </div>`;
   }).join('')}
