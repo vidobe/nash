@@ -955,7 +955,20 @@ function estimateReportLines(report) {
   return 0;
 }
 
+function estimateSavedTokens(report) {
+  if (report.status === 'done') {
+    const outputChars = report.assessmentView
+      ? JSON.stringify(report.assessmentView).length : 14000;
+    const outputTokens = Math.max(3500, Math.round(outputChars / 4));
+    // Rubric + skills + docs + research + multi-pass synthesis run on Fluffy.
+    return 175000 + outputTokens;
+  }
+  if (report.status === 'generating') return 45000;
+  return 0;
+}
+
 function formatCompactNum(n) {
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
   if (n >= 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
   return String(n);
@@ -968,6 +981,7 @@ function reportStats(reports) {
   const published = reports.filter((report) => !report.isLocal || Boolean(report.slug)).length;
   const copies = getShareCount();
   const linesWritten = reports.reduce((sum, report) => sum + estimateReportLines(report), 0);
+  const tokensSaved = reports.reduce((sum, report) => sum + estimateSavedTokens(report), 0);
   const hoursSaved = completed.length * 4;
   return {
     total: reports.length,
@@ -987,6 +1001,7 @@ function reportStats(reports) {
     shared: published + copies,
     linesWritten,
     pagesWritten: Math.max(1, Math.round(linesWritten / 40)),
+    tokensSaved,
     hoursSaved,
     workdaysSaved: Math.max(1, Math.round(hoursSaved / 8)),
     flagged: scored.filter((report) => report.score < 70).length,
@@ -1033,6 +1048,11 @@ function statsStrip(s) {
       <div class="nash-overview-stat-num">${s.hoursSaved}<span class="nash-overview-stat-unit">h</span></div>
       <div class="nash-overview-stat-label">Research saved</div>
       <div class="nash-overview-stat-sub">&approx; ${s.workdaysSaved} workdays back for customers</div>
+    </div>
+    <div class="nash-overview-stat">
+      <div class="nash-overview-stat-num">${s.tokensSaved > 0 ? `~${formatCompactNum(s.tokensSaved)}` : '0'}</div>
+      <div class="nash-overview-stat-label">Tokens saved</div>
+      <div class="nash-overview-stat-sub">Run on Fluffy &middot; off personal AI quota</div>
     </div>
     <div class="nash-overview-stat">
       <div class="nash-overview-stat-num">${s.flagged}</div>
