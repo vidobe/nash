@@ -1031,7 +1031,7 @@ function statsStrip(s) {
     </div>
     <div class="nash-overview-stat">
       <div class="nash-overview-stat-num${s.winRate == null ? unscoredClass : ''}">${s.winRate == null ? 'Not scored' : `${s.winRate}%`}</div>
-      <div class="nash-overview-stat-label">Win rate</div>
+      <div class="nash-overview-stat-label">Go rate</div>
       <div class="nash-overview-stat-sub">${s.go} of ${s.scoredCount} rated Go</div>
     </div>
     <div class="nash-overview-stat">
