@@ -226,8 +226,14 @@ function normalizeCustomDiagram(raw, fallbackTitle) {
   return null;
 }
 
+function companyName(view) {
+  return String(
+    view?.company || view?.meta?.company || view?.opportunity?.company || '',
+  ).trim();
+}
+
 function buildFlowSpec(view, solutions, fallbackTitle) {
-  const company = view.meta?.company || 'Customer';
+  const company = companyName(view);
   const buckets = new Map(FLOW_STAGES.map((st) => [st.id, []]));
   const transversal = [];
   const foundation = [];
@@ -297,7 +303,8 @@ function buildFlowSpec(view, solutions, fallbackTitle) {
   return {
     layout: 'flow',
     title: fallbackTitle,
-    actors: `${company} Marketing, Creative, Compliance & Operations Teams`,
+    heading: 'High-level solution flow by stage',
+    actors: `${company ? `${company} ` : ''}Marketing, Creative, Compliance & Operations Teams`,
     transversal,
     stages,
     foundation: foundation.slice(0, 3),
@@ -309,14 +316,14 @@ function buildStackSpec(view, solutions, fallbackTitle) {
   const recommended = solutions.filter((s) => solutionSelection(s) === 'recommended');
   const conditional = solutions.filter((s) => solutionSelection(s) === 'conditional');
   const external = solutions.filter((s) => solutionSelection(s) === 'external');
-  const company = view.meta?.company || 'Customer';
+  const company = companyName(view);
   const layers = [];
 
   layers.push({
     label: 'USERS & CHANNELS',
     container: 'plain',
     items: [{
-      title: `${company} Web, Mobile & Customer Channels`,
+      title: `${company ? `${company} ` : ''}Web, Mobile & Customer Channels`,
       subtitle: 'End-user delivery via browser, app, and CDN / WAF edge',
       tone: 'light',
     }],
@@ -373,6 +380,7 @@ function buildStackSpec(view, solutions, fallbackTitle) {
   return {
     layout: 'stack',
     title: fallbackTitle,
+    heading: 'High-level delivery architecture',
     layers,
     footnote,
   };
@@ -514,10 +522,13 @@ export function renderArchDiagramHtml(view = {}) {
 
   const bodyHtml = spec.layout === 'flow' ? renderFlowHtml(spec) : renderStackHtml(spec);
 
+  const heading = spec.heading
+    || (spec.layout === 'flow' ? 'High-level solution flow by stage' : 'High-level delivery architecture');
+
   return `<div class="nash-arch-v2 nash-arch-v2--${esc(spec.layout)}" data-arch-diagram data-arch-spec="${esc(JSON.stringify(spec))}">
     <div class="nash-arch-v2__head">
       <div class="nash-arch-v2__title-wrap">
-        <div class="nash-arch-v2__title">${esc(spec.title)}</div>
+        <div class="nash-arch-v2__title">${esc(heading)}</div>
         ${renderLegendHtml()}
       </div>
       <div class="nash-arch-v2__actions">
