@@ -13,6 +13,7 @@ import { copyText } from '../../scripts/nash-share.js';
 import {
   getTeamFor, isSharedWithUser, loadTeamState, opportunityTeamKey,
 } from '../../scripts/nash-team.js';
+import { scheduleUserStatePush, syncUserState } from '../../scripts/nash-user-state.js';
 import { openTeamModal } from '../nash-session/nash-session-team.js';
 
 const NAV = [
@@ -259,6 +260,7 @@ function saveOpportunity(name) {
   const removed = storedRemovedOpportunities();
   removed.delete(name.toLowerCase());
   localStorage.setItem(REMOVED_OPPORTUNITIES_KEY, JSON.stringify([...removed]));
+  scheduleUserStatePush();
 }
 
 function renameOpportunity(oldName, newName) {
@@ -302,6 +304,7 @@ function renameOpportunity(oldName, newName) {
   }
 
   reassignOpportunity(from, to);
+  scheduleUserStatePush();
 }
 
 function deleteOpportunity(name) {
@@ -313,6 +316,7 @@ function deleteOpportunity(name) {
   removed.add(key);
   localStorage.setItem(REMOVED_OPPORTUNITIES_KEY, JSON.stringify([...removed]));
   reassignOpportunity(name);
+  scheduleUserStatePush();
 }
 
 function sortAssessItems(items, sort, dir) {
@@ -784,8 +788,10 @@ export default async function decorate(block) {
   };
   refreshAssess();
   loadTeamState();
+  syncUserState();
   document.addEventListener('nash:assessments-changed', refreshAssess);
   document.addEventListener('nash:team-changed', refreshAssess);
+  document.addEventListener('nash:user-state-synced', refreshAssess);
 
   const opportunityDialog = block.querySelector('.nash-sidebar-opportunity-dialog');
   const opportunityForm = block.querySelector('.nash-sidebar-opportunity-form');
@@ -1251,6 +1257,7 @@ export default async function decorate(block) {
         localStorage.setItem(SORT_KEY, key);
         localStorage.setItem(SORT_DIR_KEY, defaultDir(key));
       }
+      scheduleUserStatePush();
       refreshAssess();
       return;
     }

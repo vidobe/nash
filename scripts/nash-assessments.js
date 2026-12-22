@@ -8,6 +8,8 @@
  * client-side ones until the DA write-back is wired.
  */
 
+import { recordDeletedAssessmentId, scheduleUserStatePush } from './nash-user-state.js';
+
 const KEY = 'nash-assessments';
 const MAX = 100;
 
@@ -33,6 +35,7 @@ export function saveAssessment(assessment, userEmail = '') {
   } catch {
     // ignore quota errors
   }
+  scheduleUserStatePush();
   document.dispatchEvent(new CustomEvent('nash:assessments-changed', { bubbles: true }));
 }
 
@@ -43,6 +46,8 @@ export function deleteAssessment(id) {
   } catch {
     // ignore
   }
+  recordDeletedAssessmentId(id);
+  scheduleUserStatePush();
   document.dispatchEvent(new CustomEvent('nash:assessments-changed', { bubbles: true }));
 }
 
@@ -60,6 +65,7 @@ export function reassignOpportunity(name, nextOpportunity = 'Unassigned') {
   } catch {
     // ignore quota errors
   }
+  scheduleUserStatePush();
   document.dispatchEvent(new CustomEvent('nash:assessments-changed', { bubbles: true }));
 }
 
@@ -113,6 +119,7 @@ function writeSet(key, arr) {
   } catch {
     // ignore quota errors
   }
+  scheduleUserStatePush();
   document.dispatchEvent(new CustomEvent('nash:assessments-changed', { bubbles: true }));
 }
 
