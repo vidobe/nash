@@ -9545,12 +9545,11 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
 
 .nash-session .nash-ed-section {
   scroll-margin-top: 24px;
-  padding-bottom: 56px;
+  padding-bottom: 48px;
 }
 
 .nash-session .nash-ed-section + .nash-ed-section {
-  border-top: 1px solid var(--ed-rule);
-  padding-top: 48px;
+  padding-top: 8px;
 }
 
 .nash-session .nash-ed-section__kicker {
@@ -10105,6 +10104,10 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   vertical-align: top;
   color: var(--ed-ink-2);
   line-height: 1.65;
+}
+
+.nash-session .nash-ed-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .nash-session .nash-ed-table td strong {
