@@ -1,11 +1,83 @@
-/* Layered Adobe architecture diagram renderer + 16:9 slide exporter (zero deps). */
+/* Dual-archetype Adobe architecture diagram renderer + 16:9 slide exporter (zero deps). */
 
-const DEFAULT_LAYERS = [
-  { id: 'users', label: 'USERS' },
-  { id: 'workflow', label: 'EXPERIENCE & WORKFLOW' },
-  { id: 'shared', label: 'SHARED & GOVERNANCE' },
-  { id: 'optional', label: 'OPTIONAL / FUTURE' },
-  { id: 'records', label: 'SYSTEMS OF RECORD' },
+const FLOW_STAGES = [
+  {
+    id: 'plan',
+    label: 'PLAN & GOVERN',
+    handoff: 'briefs & approvals',
+    re: /\b(workfront|coworker|planning|fusion|intake|workflow)\b/i,
+  },
+  {
+    id: 'create',
+    label: 'CREATE & GUARDRAIL',
+    handoff: 'approved assets',
+    re: /\b(firefly|genstudio|brand\s+intelligence|creative\s+cloud|frame\.io|express|content\s+production)\b/i,
+  },
+  {
+    id: 'manage',
+    label: 'MANAGE & DELIVER',
+    handoff: 'governed content',
+    re: /\b(aem|experience\s+manager|edge\s+delivery|bynder|aprimo|widen|sitecore|tridion|contentful|drupal|dam)\b/i,
+  },
+  {
+    id: 'activate',
+    label: 'DECIDE & ACTIVATE',
+    handoff: 'channel events',
+    re: /\b(pega|journey\s+optimizer|\bajo\b|target|rtcdp|real-time\s+cdp|experience\s+platform|\baep\b|marketo|campaign)\b/i,
+  },
+  {
+    id: 'measure',
+    label: 'MEASURE',
+    handoff: '',
+    re: /\b(customer\s+journey\s+analytics|\bcja\b|analytics|mix\s+modeler|attribution)\b/i,
+  },
+];
+
+const FLOW_SIGNAL_RE = /\b(workfront|firefly|brand\s+intelligence|coworker|genstudio|journey\s+optimizer|\bajo\b|customer\s+journey\s+analytics|\bcja\b|rtcdp|real-time\s+cdp|marketo|pega|bynder)\b/i;
+
+const KNOWN_RETAINED = [
+  {
+    re: /\bPega(?:\s+CDH)?\b/i,
+    title: 'Pega CDH',
+    subtitle: 'Decision authority — retained',
+    stage: 'activate',
+  },
+  {
+    re: /\bBynder\b/i,
+    title: 'Bynder',
+    subtitle: 'Asset library — retained',
+    stage: 'manage',
+  },
+  {
+    re: /\bTridion\b/i,
+    title: 'Tridion',
+    subtitle: 'Existing web CMS — retained',
+    stage: 'manage',
+  },
+  {
+    re: /\bSitecore\b/i,
+    title: 'Sitecore',
+    subtitle: 'Existing CMS — retained',
+    stage: 'manage',
+  },
+  {
+    re: /\bSalesforce\b/i,
+    title: 'Salesforce',
+    subtitle: 'CRM & account data — retained',
+    stage: 'foundation',
+  },
+  {
+    re: /\bSAP\b/i,
+    title: 'SAP / ERP',
+    subtitle: 'Enterprise system of record — retained',
+    stage: 'foundation',
+  },
+  {
+    re: /\bServiceNow\b/i,
+    title: 'ServiceNow',
+    subtitle: 'Enterprise ITSM — retained',
+    stage: 'foundation',
+  },
 ];
 
 function esc(value) {
@@ -19,11 +91,13 @@ function esc(value) {
 function shortName(name) {
   return String(name || '')
     .replace(/^Adobe Experience Manager\s+/i, 'AEM ')
+    .replace(/^Adobe Firefly Creative Production for Enterprise$/i, 'Firefly Creative Production')
+    .replace(/^Adobe CX Enterprise Coworker$/i, 'CX Enterprise Coworker')
     .replace(/\s+as a Cloud Service$/i, ' CS')
     .trim();
 }
 
-function firstPhrase(text, maxLen = 78) {
+function firstPhrase(text, maxLen = 68) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return '';
   const first = clean.split(/(?<=[.;])\s+/)[0].replace(/[.;]+$/, '').trim();
@@ -40,72 +114,247 @@ function solutionSelection(sol) {
   return 'recommended';
 }
 
-function extractRetainedSystems(view) {
+function toneForSelection(selection) {
+  if (selection === 'conditional') return 'optional';
+  if (selection === 'external') return 'external';
+  return 'adobe';
+}
+
+function classifyStage(text) {
+  const found = FLOW_STAGES.find((stage) => stage.re.test(text));
+  return found ? found.id : 'plan';
+}
+
+function extractRetainedFromText(view) {
   const boundary = [
     view?.architectureBoundary || '',
     view?.architecture?.recommendation || '',
     view?.architecture?.summary || '',
   ].join(' ');
-  const known = [
-    { re: /\bPega(?:\s+CDH)?\b/i, title: 'Pega CDH', subtitle: 'Decision authority — not replaced' },
-    { re: /\bBynder\b/i, title: 'Bynder', subtitle: 'Asset library — not replaced' },
-    { re: /\bSalesforce\b/i, title: 'Salesforce', subtitle: 'CRM & account data — not replaced' },
-    { re: /\bSAP\b/i, title: 'SAP / ERP', subtitle: 'Enterprise system of record — not replaced' },
-    { re: /\bTridion\b/i, title: 'Tridion', subtitle: 'Existing web CMS — outside baseline' },
-    { re: /\bSitecore\b/i, title: 'Sitecore', subtitle: 'Existing CMS — outside baseline' },
-    { re: /\bServiceNow\b/i, title: 'ServiceNow', subtitle: 'Enterprise ITSM — not replaced' },
-  ];
-  const found = known.filter((item) => item.re.test(boundary))
-    .map(({ title, subtitle }) => ({ title, subtitle, tone: 'external' }));
-  if (found.length) {
-    if (found.length < 3) {
-      found.push({
-        title: 'Customer Data · Consent · Channels',
-        subtitle: 'Stay systems of record — not replaced',
-        tone: 'external',
-      });
-    }
-    return found.slice(0, 4);
-  }
-  return [
-    {
-      title: 'Customer Systems of Record',
-      subtitle: firstPhrase(view?.architectureBoundary, 72) || 'Identity, CRM, ERP & channels — not replaced',
-      tone: 'external',
-    },
-  ];
+  return KNOWN_RETAINED.filter((item) => item.re.test(boundary))
+    .map(({ title, subtitle, stage }) => ({
+      title, subtitle, tone: 'external', stage,
+    }));
 }
 
 function normalizeCustomDiagram(raw, fallbackTitle) {
-  if (!raw || !Array.isArray(raw.layers) || !raw.layers.length) return null;
-  const layers = raw.layers
-    .filter((layer) => layer && layer.label && Array.isArray(layer.items) && layer.items.length)
-    .slice(0, 6)
-    .map((layer) => ({
-      label: String(layer.label).trim().toUpperCase(),
-      container: ['band', 'shared', 'plain'].includes(layer.container) ? layer.container : 'plain',
-      items: layer.items
-        .filter((item) => item && item.title)
-        .slice(0, 5)
-        .map((item) => ({
-          title: shortName(item.title),
-          subtitle: firstPhrase(item.subtitle || '', 84),
-          tone: ['adobe', 'dark', 'light', 'shared', 'optional', 'external'].includes(item.tone)
-            ? item.tone : 'light',
-        })),
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title || fallbackTitle || 'Target Architecture').trim();
+  const footnote = String(raw.footnote || '').trim();
+
+  if (raw.layout === 'flow' && Array.isArray(raw.stages) && raw.stages.length) {
+    const stages = raw.stages
+      .filter((st) => st && st.label && Array.isArray(st.items) && st.items.length)
+      .slice(0, 5)
+      .map((st) => ({
+        label: String(st.label).trim().toUpperCase(),
+        handoff: String(st.handoff || '').trim(),
+        items: st.items
+          .filter((it) => it && it.title)
+          .slice(0, 4)
+          .map((it) => ({
+            title: shortName(it.title),
+            subtitle: firstPhrase(it.subtitle || '', 68),
+            tone: ['adobe', 'optional', 'external', 'light'].includes(it.tone) ? it.tone : 'adobe',
+          })),
+      }))
+      .filter((st) => st.items.length);
+    if (!stages.length) return null;
+    const foundation = Array.isArray(raw.foundation)
+      ? raw.foundation
+        .filter((it) => it && it.title)
+        .slice(0, 4)
+        .map((it) => ({
+          title: shortName(it.title),
+          subtitle: firstPhrase(it.subtitle || '', 68),
+          tone: 'external',
+        }))
+      : [];
+    return {
+      layout: 'flow',
+      title,
+      actors: String(raw.actors || '').trim(),
+      stages,
+      foundation,
+      footnote,
+    };
+  }
+
+  if (Array.isArray(raw.layers) && raw.layers.length) {
+    const layers = raw.layers
+      .filter((layer) => layer && layer.label && Array.isArray(layer.items) && layer.items.length)
+      .slice(0, 5)
+      .map((layer) => ({
+        label: String(layer.label).trim().toUpperCase(),
+        container: ['band', 'shared', 'plain'].includes(layer.container)
+          ? layer.container : 'plain',
+        items: layer.items
+          .filter((item) => item && item.title)
+          .slice(0, 5)
+          .map((item) => ({
+            title: shortName(item.title),
+            subtitle: firstPhrase(item.subtitle || '', 72),
+            tone: ['adobe', 'dark', 'light', 'shared', 'optional', 'external'].includes(item.tone)
+              ? item.tone : 'light',
+          })),
+      }))
+      .filter((layer) => layer.items.length);
+    if (!layers.length) return null;
+    return {
+      layout: 'stack',
+      title,
+      layers,
+      footnote,
+    };
+  }
+  return null;
+}
+
+function buildFlowSpec(view, solutions, fallbackTitle) {
+  const company = view.meta?.company || 'Customer';
+  const buckets = new Map(FLOW_STAGES.map((st) => [st.id, []]));
+  const foundation = [];
+  const seen = new Set();
+
+  const pushUnique = (target, item) => {
+    const key = item.title.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    target.push(item);
+  };
+
+  solutions.forEach((sol) => {
+    const sel = solutionSelection(sol);
+    if (sel === 'alternative') return;
+    const rawName = sol.product || sol.name || '';
+    if (!rawName) return;
+    const title = shortName(rawName);
+    const subtitle = firstPhrase(sol.role || sol.deployment || sol.rationale, 62);
+    const tone = toneForSelection(sel);
+    const stageId = classifyStage(`${rawName} ${sol.role || ''}`);
+    pushUnique(buckets.get(stageId), { title, subtitle, tone });
+  });
+
+  extractRetainedFromText(view).forEach((item) => {
+    if (item.stage === 'foundation') {
+      pushUnique(foundation, {
+        title: item.title, subtitle: item.subtitle, tone: 'external',
+      });
+    } else {
+      pushUnique(buckets.get(item.stage), {
+        title: item.title, subtitle: item.subtitle, tone: 'external',
+      });
+    }
+  });
+
+  const stages = FLOW_STAGES
+    .map((st) => ({
+      label: st.label,
+      handoff: st.handoff,
+      items: buckets.get(st.id).slice(0, 4),
     }))
-    .filter((layer) => layer.items.length);
-  if (!layers.length) return null;
+    .filter((st) => st.items.length > 0);
+
+  if (stages.length) stages[stages.length - 1].handoff = '';
+
+  if (foundation.length < 2) {
+    foundation.push({
+      title: 'Identity, Consent & Compliance',
+      subtitle: 'Customer SSO, permissions & legal review — retained',
+      tone: 'external',
+    });
+  }
+
+  const arch = view.architecture || {};
+  const footnote = firstPhrase(arch.summary || arch.recommendation, 145)
+    || 'Adobe baseline operates alongside customer-retained systems of record.';
+
   return {
-    title: String(raw.title || fallbackTitle || 'Target Architecture').trim(),
+    layout: 'flow',
+    title: fallbackTitle,
+    actors: `${company} Marketing, Creative, Compliance & Operations Teams`,
+    stages,
+    foundation: foundation.slice(0, 3),
+    footnote,
+  };
+}
+
+function buildStackSpec(view, solutions, fallbackTitle) {
+  const recommended = solutions.filter((s) => solutionSelection(s) === 'recommended');
+  const conditional = solutions.filter((s) => solutionSelection(s) === 'conditional');
+  const external = solutions.filter((s) => solutionSelection(s) === 'external');
+  const company = view.meta?.company || 'Customer';
+  const layers = [];
+
+  layers.push({
+    label: 'USERS & CHANNELS',
+    container: 'plain',
+    items: [{
+      title: `${company} Web, Mobile & Customer Channels`,
+      subtitle: 'End-user delivery via browser, app, and CDN / WAF edge',
+      tone: 'light',
+    }],
+  });
+
+  if (recommended.length) {
+    layers.push({
+      label: 'EXPERIENCE & DELIVERY',
+      container: 'band',
+      items: recommended.slice(0, 4).map((sol) => ({
+        title: shortName(sol.product || sol.name),
+        subtitle: firstPhrase(sol.role || sol.deployment || sol.rationale, 66),
+        tone: 'adobe',
+      })),
+    });
+  }
+
+  if (conditional.length) {
+    layers.push({
+      label: 'OPTIONAL / PHASE 2',
+      container: 'plain',
+      items: conditional.slice(0, 4).map((sol) => ({
+        title: shortName(sol.product || sol.name),
+        subtitle: firstPhrase(sol.role || sol.rationale, 64) || 'Conditional add-on',
+        tone: 'optional',
+      })),
+    });
+  }
+
+  const retained = external.length
+    ? external.slice(0, 4).map((sol) => ({
+      title: shortName(sol.product || sol.name),
+      subtitle: firstPhrase(sol.role || 'System of record — retained', 64),
+      tone: 'external',
+    }))
+    : extractRetainedFromText(view).map(({ title, subtitle }) => ({
+      title, subtitle, tone: 'external',
+    }));
+
+  layers.push({
+    label: 'SYSTEMS OF RECORD',
+    container: 'plain',
+    items: retained.length ? retained.slice(0, 4) : [{
+      title: 'Customer Systems of Record',
+      subtitle: 'Identity, CRM, ERP & commerce backends — retained',
+      tone: 'external',
+    }],
+  });
+
+  const arch = view.architecture || {};
+  const footnote = firstPhrase(arch.summary || arch.recommendation, 145)
+    || 'Recommended Adobe baseline integrates with retained customer systems of record.';
+
+  return {
+    layout: 'stack',
+    title: fallbackTitle,
     layers,
-    footnote: String(raw.footnote || '').trim(),
+    footnote,
   };
 }
 
 /**
- * Builds a consistent 5-layer Adobe architecture diagram spec from either an
- * explicit `view.architecture.diagram` or the assessment's structured solutions.
+ * Builds an architecture diagram spec: chooses horizontal lifecycle flow for Content Supply Chain
+ * and MarTech deals, or vertical delivery stack for Web / Experience Delivery deals.
  */
 export function buildArchDiagramSpec(view = {}) {
   const arch = view.architecture || {};
@@ -115,87 +364,90 @@ export function buildArchDiagramSpec(view = {}) {
   if (custom) return custom;
 
   const solutions = Array.isArray(view.solutions) ? view.solutions : [];
-  const recommended = solutions.filter((s) => solutionSelection(s) === 'recommended');
-  const conditional = solutions.filter((s) => solutionSelection(s) === 'conditional');
-  const external = solutions.filter((s) => solutionSelection(s) === 'external');
-  if (!recommended.length && !conditional.length && !external.length) return null;
+  const active = solutions.filter((s) => solutionSelection(s) !== 'alternative');
+  if (!active.length) return null;
 
-  const company = view.meta?.company || 'Customer';
-  const layers = [];
+  const corpus = [
+    ...active.map((s) => `${s.product || s.name || ''} ${s.role || ''}`),
+    arch.headline || '',
+    arch.recommendation || '',
+    view.architectureBoundary || '',
+  ].join(' ');
 
-  layers.push({
-    label: DEFAULT_LAYERS[0].label,
-    container: 'plain',
-    items: [{
-      title: `${company} Marketing, Creative & Operations Teams`,
-      subtitle: 'Unified intake, production, review and governance',
-      tone: 'light',
-    }],
-  });
-
-  if (recommended.length) {
-    layers.push({
-      label: DEFAULT_LAYERS[1].label,
-      container: 'band',
-      items: recommended.slice(0, 4).map((sol, idx) => ({
-        title: shortName(sol.product || sol.name),
-        subtitle: firstPhrase(sol.role || sol.deployment || sol.rationale, 74),
-        tone: idx < 2 ? 'adobe' : 'light',
-      })),
-    });
+  if (FLOW_SIGNAL_RE.test(corpus)) {
+    return buildFlowSpec(view, active, fallbackTitle);
   }
-
-  layers.push({
-    label: DEFAULT_LAYERS[2].label,
-    container: 'shared',
-    items: [
-      { title: 'Identity / SSO', subtitle: 'Customer IdP & role permissions', tone: 'shared' },
-      { title: 'AI & Brand Governance', subtitle: 'Human review & enterprise guardrails', tone: 'shared' },
-      { title: 'Integration & APIs', subtitle: 'Approved connectors & contracts', tone: 'shared' },
-      { title: 'Measurement & Audit', subtitle: 'Cycle time, reviews & traceability', tone: 'shared' },
-    ],
-  });
-
-  if (conditional.length) {
-    layers.push({
-      label: DEFAULT_LAYERS[3].label,
-      container: 'plain',
-      items: conditional.slice(0, 4).map((sol) => ({
-        title: `${shortName(sol.product || sol.name)} (optional)`,
-        subtitle: firstPhrase(sol.role || sol.rationale, 70) || 'Conditional add-on',
-        tone: 'optional',
-      })),
-    });
-  }
-
-  const recordItems = external.length
-    ? external.slice(0, 4).map((sol) => ({
-      title: shortName(sol.product || sol.name),
-      subtitle: firstPhrase(sol.role || 'System of record — not replaced', 70),
-      tone: 'external',
-    }))
-    : extractRetainedSystems(view);
-
-  layers.push({
-    label: DEFAULT_LAYERS[4].label,
-    container: 'plain',
-    items: recordItems,
-  });
-
-  const footnote = firstPhrase(arch.summary || arch.recommendation, 150)
-    || 'Recommended Adobe baseline operates alongside retained customer systems of record.';
-
-  return { title: fallbackTitle, layers, footnote };
+  return buildStackSpec(view, active, fallbackTitle);
 }
 
-/** Renders the responsive in-app layered architecture diagram (adapts to light/dark theme). */
-export function renderArchDiagramHtml(view = {}) {
-  const spec = buildArchDiagramSpec(view);
-  if (!spec) return '';
+function renderLegendHtml() {
+  return `<div class="nash-arch-v2__legend" aria-label="Ownership legend">
+    <span class="nash-arch-v2__legend-item">
+      <i class="nash-arch-v2__swatch nash-arch-v2__swatch--adobe"></i>Adobe baseline
+    </span>
+    <span class="nash-arch-v2__legend-item">
+      <i class="nash-arch-v2__swatch nash-arch-v2__swatch--optional"></i>Conditional / Phase 2
+    </span>
+    <span class="nash-arch-v2__legend-item">
+      <i class="nash-arch-v2__swatch nash-arch-v2__swatch--external"></i>Customer retained
+    </span>
+  </div>`;
+}
 
+function renderFlowHtml(spec) {
+  const actorsHtml = spec.actors
+    ? `<div class="nash-arch-actors">
+        <span class="nash-arch-actors__label">TEAMS</span>
+        <span class="nash-arch-actors__text">${esc(spec.actors)}</span>
+      </div>`
+    : '';
+
+  const stagesHtml = spec.stages.map((stage, idx) => {
+    const cards = stage.items.map((item) => `
+      <div class="nash-arch-card nash-arch-card--${esc(item.tone)}">
+        <div class="nash-arch-card__title">${esc(item.title)}</div>
+        ${item.subtitle ? `<div class="nash-arch-card__sub">${esc(item.subtitle)}</div>` : ''}
+      </div>
+    `).join('');
+
+    const connector = idx < spec.stages.length - 1
+      ? `<div class="nash-arch-handoff" aria-hidden="true">
+          <span class="nash-arch-handoff__arrow">&#8594;</span>
+          ${stage.handoff ? `<span class="nash-arch-handoff__label">${esc(stage.handoff)}</span>` : ''}
+        </div>`
+      : '';
+
+    return `<div class="nash-arch-stage">
+      <div class="nash-arch-stage__head">
+        <span class="nash-arch-stage__num">${idx + 1}</span>
+        <span class="nash-arch-stage__label">${esc(stage.label)}</span>
+      </div>
+      <div class="nash-arch-stage__cards">${cards}</div>
+    </div>${connector}`;
+  }).join('');
+
+  const foundationHtml = spec.foundation?.length
+    ? `<div class="nash-arch-foundation">
+        <div class="nash-arch-foundation__label">FOUNDATION &amp; SYSTEMS OF RECORD</div>
+        <div class="nash-arch-foundation__items" style="--cols:${spec.foundation.length}">
+          ${spec.foundation.map((item) => `
+            <div class="nash-arch-card nash-arch-card--external nash-arch-card--compact">
+              <div class="nash-arch-card__title">${esc(item.title)}</div>
+              ${item.subtitle ? `<div class="nash-arch-card__sub">${esc(item.subtitle)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>`
+    : '';
+
+  return `${actorsHtml}<div class="nash-arch-stages">${stagesHtml}</div>${foundationHtml}`;
+}
+
+function renderStackHtml(spec) {
   const rowsHtml = spec.layers.map((layer, idx) => {
     const arrow = idx > 0
-      ? '<div class="nash-arch-flow" aria-hidden="true"><span></span><div class="nash-arch-flow__arrow">&#8595;</div></div>'
+      ? '<div class="nash-arch-flow" aria-hidden="true"><span></span>'
+        + '<div class="nash-arch-flow__arrow">&#8595;</div></div>'
       : '';
     const cardsHtml = layer.items.map((item) => `
       <div class="nash-arch-card nash-arch-card--${esc(item.tone)}">
@@ -212,17 +464,28 @@ export function renderArchDiagramHtml(view = {}) {
     </div>`;
   }).join('');
 
-  return `<div class="nash-arch-v2" data-arch-diagram data-arch-spec="${esc(JSON.stringify(spec))}">
+  return `<div class="nash-arch-v2__canvas">${rowsHtml}</div>`;
+}
+
+/** Renders the responsive in-app architecture diagram (adapts to light/dark theme). */
+export function renderArchDiagramHtml(view = {}) {
+  const spec = buildArchDiagramSpec(view);
+  if (!spec) return '';
+
+  const bodyHtml = spec.layout === 'flow' ? renderFlowHtml(spec) : renderStackHtml(spec);
+
+  return `<div class="nash-arch-v2 nash-arch-v2--${esc(spec.layout)}" data-arch-diagram data-arch-spec="${esc(JSON.stringify(spec))}">
     <div class="nash-arch-v2__head">
-      <div class="nash-arch-v2__title">${esc(spec.title)}</div>
+      <div class="nash-arch-v2__title-wrap">
+        <div class="nash-arch-v2__title">${esc(spec.title)}</div>
+        ${renderLegendHtml()}
+      </div>
       <div class="nash-arch-v2__actions">
         <button type="button" class="nash-arch-v2__btn" data-arch-export="png">Download slide (PNG)</button>
         <button type="button" class="nash-arch-v2__btn" data-arch-export="svg">SVG</button>
       </div>
     </div>
-    <div class="nash-arch-v2__canvas">
-      ${rowsHtml}
-    </div>
+    ${bodyHtml}
     ${spec.footnote ? `<p class="nash-arch-v2__footnote">${esc(spec.footnote)}</p>` : ''}
   </div>`;
 }
@@ -265,30 +528,165 @@ const SLIDE_TONES = {
     fill: '#ffffff', stroke: '#eb1000', dash: '6 5', title: '#111318', sub: '#4a4d55',
   },
   external: {
-    fill: '#f6f7f9', stroke: '#9a9da6', dash: '', title: '#111318', sub: '#4a4d55',
+    fill: '#f4f5f7', stroke: '#9a9da6', dash: '', title: '#111318', sub: '#4a4d55',
   },
 };
 
-/** Generates a crisp 16:9 white-background Adobe slide SVG matching the executive diagram style. */
-export function buildArchDiagramSvg(spec) {
-  if (!spec) return '';
+const FONT = "'Adobe Clean','DM Sans',system-ui,sans-serif";
+
+function svgCard(x, y, w, h, item, titleSize = 16, subSize = 12.5) {
+  const t = SLIDE_TONES[item.tone] || SLIDE_TONES.light;
+  const strokeAttr = t.stroke ? ` stroke="${t.stroke}" stroke-width="1.6"` : '';
+  const dashAttr = t.dash ? ` stroke-dasharray="${t.dash}"` : '';
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${t.fill}"${strokeAttr}${dashAttr}/>`];
+
+  const titleMax = Math.max(14, Math.floor(w / (titleSize * 0.58)));
+  const subMax = Math.max(16, Math.floor(w / (subSize * 0.58)));
+  const titleLines = wrapLines(item.title, titleMax, 2);
+  const subLines = item.subtitle ? wrapLines(item.subtitle, subMax, 2) : [];
+  const totalH = titleLines.length * (titleSize + 4)
+    + (subLines.length ? 6 + subLines.length * (subSize + 4) : 0);
+  let ty = y + (h - totalH) / 2 + titleSize;
+
+  titleLines.forEach((line) => {
+    out.push(`<text x="${x + w / 2}" y="${ty}" text-anchor="middle" font-family="${FONT}" font-size="${titleSize}" font-weight="700" fill="${t.title}">${esc(line)}</text>`);
+    ty += titleSize + 4;
+  });
+  if (subLines.length) {
+    ty += 4;
+    subLines.forEach((line) => {
+      out.push(`<text x="${x + w / 2}" y="${ty}" text-anchor="middle" font-family="${FONT}" font-size="${subSize}" font-weight="400" fill="${t.sub}">${esc(line)}</text>`);
+      ty += subSize + 4;
+    });
+  }
+  return out.join('');
+}
+
+function svgHeaderAndLegend(parts, title, W, M) {
+  parts.push(`<rect width="${W}" height="900" fill="#ffffff"/>`);
+  parts.push(`<text x="${M}" y="64" font-family="${FONT}" font-size="34" font-weight="800" fill="#111318" letter-spacing="-0.5">${esc(title)}</text>`);
+
+  const legendY = 92;
+  const items = [
+    {
+      label: 'Adobe baseline', fill: '#eb1000', stroke: '#eb1000', dash: '',
+    },
+    {
+      label: 'Conditional / Phase 2', fill: '#ffffff', stroke: '#eb1000', dash: '4 3',
+    },
+    {
+      label: 'Customer retained', fill: '#f4f5f7', stroke: '#9a9da6', dash: '',
+    },
+  ];
+  let lx = M;
+  items.forEach((it) => {
+    const dash = it.dash ? ` stroke-dasharray="${it.dash}"` : '';
+    parts.push(`<rect x="${lx}" y="${legendY - 11}" width="14" height="14" rx="3" fill="${it.fill}" stroke="${it.stroke}" stroke-width="1.5"${dash}/>`);
+    parts.push(`<text x="${lx + 20}" y="${legendY}" font-family="${FONT}" font-size="13" font-weight="500" fill="#4a4d55">${esc(it.label)}</text>`);
+    lx += 26 + it.label.length * 7.6 + 22;
+  });
+}
+
+function svgFooter(parts, footnote, W, M) {
+  if (footnote) {
+    parts.push(`<text x="${W / 2}" y="844" text-anchor="middle" font-family="${FONT}" font-size="13.5" font-style="italic" fill="#4a4d55">${esc(footnote)}</text>`);
+  }
+  parts.push(`<text x="${M}" y="876" font-family="${FONT}" font-size="22" font-weight="800" fill="#eb1000" letter-spacing="-0.5">Adobe</text>`);
+  parts.push(`<text x="${W - M}" y="876" text-anchor="end" font-family="${FONT}" font-size="11" fill="#6b707c">© ${new Date().getFullYear()} Adobe. All Rights Reserved. Adobe Confidential.</text>`);
+}
+
+function buildFlowDiagramSvg(spec) {
   const W = 1600;
-  const H = 900;
-  const RAIL_X = 48;
+  const M = 48;
+  const parts = [];
+  svgHeaderAndLegend(parts, spec.title, W, M);
+
+  let topY = 122;
+  if (spec.actors) {
+    parts.push(`<rect x="${M}" y="${topY}" width="${W - M * 2}" height="46" rx="10" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.2"/>`);
+    parts.push(`<text x="${M + 18}" y="${topY + 28}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="1">TEAMS</text>`);
+    parts.push(`<text x="${M + 96}" y="${topY + 28}" font-family="${FONT}" font-size="15" font-weight="600" fill="#111318">${esc(spec.actors)}</text>`);
+    topY += 66;
+  }
+
+  const hasFoundation = spec.foundation?.length > 0;
+  const foundationH = hasFoundation ? 104 : 0;
+  const stagesH = 816 - topY - (hasFoundation ? foundationH + 22 : 0);
+  const n = spec.stages.length;
+  const gapW = n > 4 ? 38 : 48;
+  const colW = (W - M * 2 - gapW * (n - 1)) / n;
+
+  spec.stages.forEach((stage, idx) => {
+    const cx = M + idx * (colW + gapW);
+    parts.push(`<rect x="${cx}" y="${topY}" width="${colW}" height="${stagesH}" rx="14" fill="#fafafb" stroke="#e5e6ea" stroke-width="1.3"/>`);
+    parts.push(`<circle cx="${cx + 22}" cy="${topY + 26}" r="11" fill="#111318"/>`);
+    parts.push(`<text x="${cx + 22}" y="${topY + 30}" text-anchor="middle" font-family="${FONT}" font-size="12" font-weight="700" fill="#ffffff">${idx + 1}</text>`);
+    parts.push(`<text x="${cx + 42}" y="${topY + 30}" font-family="${FONT}" font-size="12" font-weight="700" fill="#4a4d55" letter-spacing="0.8">${esc(stage.label)}</text>`);
+
+    const pad = 14;
+    const cardGap = 12;
+    const availH = stagesH - 54 - pad;
+    const count = stage.items.length;
+    const cardH = Math.min(138, (availH - cardGap * (count - 1)) / count);
+    const totalCardsH = count * cardH + cardGap * (count - 1);
+    const startCardY = topY + 52 + Math.max(0, (availH - totalCardsH) / 2);
+
+    stage.items.forEach((item, ci) => {
+      const cy = startCardY + ci * (cardH + cardGap);
+      parts.push(svgCard(cx + pad, cy, colW - pad * 2, cardH, item, 15.5, 12));
+    });
+
+    if (idx < n - 1) {
+      const ax = cx + colW + gapW / 2;
+      const ay = topY + stagesH / 2;
+      parts.push(`<path d="M${ax - 12} ${ay - 4} L${ax + 2} ${ay - 4} L${ax + 2} ${ay - 10} L${ax + 12} ${ay} L${ax + 2} ${ay + 10} L${ax + 2} ${ay + 4} L${ax - 12} ${ay + 4} Z" fill="#6b707c"/>`);
+      if (stage.handoff) {
+        const hl = wrapLines(stage.handoff, 12, 2);
+        hl.forEach((line, li) => {
+          parts.push(`<text x="${ax}" y="${ay + 24 + li * 13}" text-anchor="middle" font-family="${FONT}" font-size="10.5" font-weight="600" fill="#6b707c">${esc(line)}</text>`);
+        });
+      }
+    }
+  });
+
+  if (hasFoundation) {
+    const fy = topY + stagesH + 20;
+    const fLabelW = 200;
+    const fBodyX = M + fLabelW;
+    const fBodyW = W - M * 2 - fLabelW;
+    parts.push(`<rect x="${M}" y="${fy}" width="${W - M * 2}" height="${foundationH}" rx="12" fill="#f8f8fa" stroke="#e5e6ea" stroke-width="1.3"/>`);
+    parts.push(`<text x="${M + 18}" y="${fy + 46}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="0.8">FOUNDATION &amp;</text>`);
+    parts.push(`<text x="${M + 18}" y="${fy + 64}" font-family="${FONT}" font-size="12" font-weight="700" fill="#6b707c" letter-spacing="0.8">SYSTEMS OF RECORD</text>`);
+
+    const fc = spec.foundation.length;
+    const fGap = 14;
+    const fCardW = (fBodyW - 14 - fGap * (fc - 1)) / fc;
+    spec.foundation.forEach((item, fi) => {
+      const fx = fBodyX + fi * (fCardW + fGap);
+      parts.push(svgCard(fx, fy + 14, fCardW, foundationH - 28, item, 14.5, 11.5));
+    });
+  }
+
+  svgFooter(parts, spec.footnote, W, M);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 900" width="${W}" height="900">${parts.join('')}</svg>`;
+}
+
+function buildStackDiagramSvg(spec) {
+  const W = 1600;
+  const M = 48;
   const BODY_X = 230;
   const BODY_W = 1322;
-  const TOP_Y = 104;
+  const TOP_Y = 124;
   const BOT_Y = 808;
   const count = spec.layers.length;
-  const GAP = 28;
+  const GAP = 30;
   const totalGaps = Math.max(0, count - 1) * GAP;
-  const rowH = Math.min(124, Math.floor((BOT_Y - TOP_Y - totalGaps) / count));
+  const rowH = Math.min(134, Math.floor((BOT_Y - TOP_Y - totalGaps) / count));
   const usedH = count * rowH + totalGaps;
   const startY = TOP_Y + Math.max(0, Math.floor((BOT_Y - TOP_Y - usedH) / 2));
 
   const parts = [];
-  parts.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
-  parts.push(`<text x="${RAIL_X}" y="68" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="38" font-weight="800" fill="#111318" letter-spacing="-0.6">${esc(spec.title)}</text>`);
+  svgHeaderAndLegend(parts, spec.title, W, M);
 
   spec.layers.forEach((layer, idx) => {
     const y = startY + idx * (rowH + GAP);
@@ -301,7 +699,7 @@ export function buildArchDiagramSvg(spec) {
     const labelLines = wrapLines(layer.label, 14, 2);
     const labelStartY = y + rowH / 2 - ((labelLines.length - 1) * 16) / 2 + 5;
     labelLines.forEach((line, li) => {
-      parts.push(`<text x="${RAIL_X}" y="${labelStartY + li * 18}" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="13" font-weight="700" fill="#6b707c" letter-spacing="0.9">${esc(line)}</text>`);
+      parts.push(`<text x="${M}" y="${labelStartY + li * 18}" font-family="${FONT}" font-size="13" font-weight="700" fill="#6b707c" letter-spacing="0.9">${esc(line)}</text>`);
     });
 
     const pad = layer.container === 'plain' ? 0 : 14;
@@ -313,46 +711,21 @@ export function buildArchDiagramSvg(spec) {
 
     const n = layer.items.length;
     const cardGap = 14;
-    const innerW = BODY_W - pad * 2;
-    const cardW = (innerW - cardGap * (n - 1)) / n;
-    const cardH = rowH - pad * 2;
-    const cardY = y + pad;
-    const maxChars = Math.max(18, Math.floor(cardW / 8.5));
-
+    const cardW = (BODY_W - pad * 2 - cardGap * (n - 1)) / n;
     layer.items.forEach((item, ci) => {
       const cx = BODY_X + pad + ci * (cardW + cardGap);
-      const t = SLIDE_TONES[item.tone] || SLIDE_TONES.light;
-      const strokeAttr = t.stroke ? ` stroke="${t.stroke}" stroke-width="1.5"` : '';
-      const dashAttr = t.dash ? ` stroke-dasharray="${t.dash}"` : '';
-      parts.push(`<rect x="${cx}" y="${cardY}" width="${cardW}" height="${cardH}" rx="10" fill="${t.fill}"${strokeAttr}${dashAttr}/>`);
-
-      const titleLines = wrapLines(item.title, Math.max(16, Math.floor(cardW / 10)), 2);
-      const subLines = item.subtitle ? wrapLines(item.subtitle, maxChars, 2) : [];
-      const totalTextH = titleLines.length * 21 + (subLines.length ? 6 + subLines.length * 16 : 0);
-      let ty = cardY + (cardH - totalTextH) / 2 + 16;
-
-      titleLines.forEach((line) => {
-        parts.push(`<text x="${cx + cardW / 2}" y="${ty}" text-anchor="middle" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="17" font-weight="700" fill="${t.title}">${esc(line)}</text>`);
-        ty += 21;
-      });
-      if (subLines.length) {
-        ty += 4;
-        subLines.forEach((line) => {
-          parts.push(`<text x="${cx + cardW / 2}" y="${ty}" text-anchor="middle" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="13" font-weight="400" fill="${t.sub}">${esc(line)}</text>`);
-          ty += 16;
-        });
-      }
+      parts.push(svgCard(cx, y + pad, cardW, rowH - pad * 2, item, 17, 13));
     });
   });
 
-  if (spec.footnote) {
-    parts.push(`<text x="${BODY_X + BODY_W / 2}" y="844" text-anchor="middle" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="13.5" font-style="italic" fill="#4a4d55">${esc(spec.footnote)}</text>`);
-  }
+  svgFooter(parts, spec.footnote, W, M);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} 900" width="${W}" height="900">${parts.join('')}</svg>`;
+}
 
-  parts.push(`<text x="${RAIL_X}" y="876" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="22" font-weight="800" fill="#eb1000" letter-spacing="-0.5">Adobe</text>`);
-  parts.push(`<text x="${W - RAIL_X}" y="876" text-anchor="end" font-family="'Adobe Clean','DM Sans',system-ui,sans-serif" font-size="11" fill="#6b707c">© ${new Date().getFullYear()} Adobe. All Rights Reserved. Adobe Confidential.</text>`);
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${parts.join('')}</svg>`;
+/** Generates a crisp 16:9 white-background Adobe slide SVG for either archetype. */
+export function buildArchDiagramSvg(spec) {
+  if (!spec) return '';
+  return spec.layout === 'flow' ? buildFlowDiagramSvg(spec) : buildStackDiagramSvg(spec);
 }
 
 function triggerDownload(blob, fileName) {

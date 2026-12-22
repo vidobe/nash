@@ -43,15 +43,18 @@ export function assessmentContractTemplate() {
       status: 'Provisional architecture',
       recommendation: '<3-paragraph architect recommendation separated by \\n\\n: (1) what to lead with in Phase 1, how the anchor components connect, and clean integration boundaries with retained customer systems; (2) scalability across business units/markets/channels/volume and how conditional add-ons plug in later without re-architecting; (3) the 2-3 biggest architectural open questions (integration, identity, data residency, governance, or API limits) to resolve first with gate IDs>',
       diagram: {
+        layout: '<flow (Content Supply Chain / MarTech lifecycle left-to-right) | stack (Web / Experience Delivery top-to-bottom)>',
         title: '<short slide title>',
-        layers: [
-          { label: 'USERS', container: 'plain', items: [{ title: '<teams/channels>', subtitle: '<concise scope>', tone: 'light' }] },
-          { label: 'EXPERIENCE & WORKFLOW', container: 'band', items: [{ title: '<recommended Adobe product>', subtitle: '<concise role>', tone: 'adobe' }] },
-          { label: 'SHARED & GOVERNANCE', container: 'shared', items: [{ title: '<SSO / governance / APIs / audit>', subtitle: '<concise rule>', tone: 'shared' }] },
-          { label: 'OPTIONAL / FUTURE', container: 'plain', items: [{ title: '<conditional add-on>', subtitle: '<trigger/scope>', tone: 'optional' }] },
-          { label: 'SYSTEMS OF RECORD', container: 'plain', items: [{ title: '<retained incumbent>', subtitle: 'stays system of record — not replaced', tone: 'external' }] },
+        actors: '<for flow: customer teams using the workflow>',
+        stages: [
+          {
+            label: '<stage name e.g. PLAN & GOVERN | CREATE & GUARDRAIL | MANAGE ASSETS | DECIDE & ACTIVATE | MEASURE>',
+            handoff: '<short handoff label to next stage e.g. briefs & approvals, or empty on last stage>',
+            items: [{ title: '<real Adobe or retained product>', subtitle: '<concise role>', tone: '<adobe|optional|external>' }],
+          },
         ],
-        footnote: '<one-sentence architectural takeaway>',
+        foundation: [{ title: '<retained CRM/ERP/identity system>', subtitle: '<retained role>', tone: 'external' }],
+        footnote: '<one-sentence architectural boundary takeaway>',
       },
       legacyExceptions: [],
     },
