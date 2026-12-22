@@ -627,15 +627,28 @@ function renderArchitectureTab(view, archDiagramHtml = '') {
     aiDetail && (aiDetail.takeaway || aiDetail.scoreRationale || aiCriteria.length),
   );
 
+  const archParagraphs = (() => {
+    const sum = String(arch.summary || '').trim();
+    const rec = String(arch.recommendation || '').trim();
+    if (!sum && !rec) return [];
+    if (!sum) return [rec];
+    if (!rec) return [sum];
+    const tokens = (s) => new Set(
+      s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 4),
+    );
+    const a = tokens(sum);
+    const b = tokens(rec);
+    const shared = [...a].filter((w) => b.has(w)).length;
+    const minSize = Math.min(a.size, b.size) || 1;
+    if (shared / minSize >= 0.35) return [rec.length >= sum.length ? rec : sum];
+    return [sum, rec];
+  })();
+
   const html = `
     <section class="nash-ed-section" id="ed-arch-rec">
       <span class="nash-ed-kicker">Architecture · Recommendation</span>
       <h2 class="nash-ed-h2">${escapeHtml(arch.headline || 'Target architecture')}</h2>
-      ${arch.summary ? `<p class="nash-ed-p">${escapeHtml(arch.summary)}</p>` : ''}
-      ${arch.recommendation ? `<div class="nash-ed-callout nash-ed-callout--accent">
-        <span class="nash-ed-callout__label">Architecture recommendation</span>
-        <p>${escapeHtml(arch.recommendation)}</p>
-      </div>` : ''}
+      ${archParagraphs.map((p) => `<p class="nash-ed-p">${escapeHtml(p)}</p>`).join('')}
       ${archDiagramHtml || ''}
     </section>
 
