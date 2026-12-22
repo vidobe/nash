@@ -11644,6 +11644,33 @@ html[data-theme='dark'] .nash-team-role {
   color: #eb1000;
 }
 
+.nash-team-role-select {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border, #d8dae0);
+  border-radius: 5px;
+  background: var(--white, #fff);
+  color: inherit;
+  font-family: var(--sans, adobe-clean, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.nash-team-role-select:hover,
+.nash-team-role-select:focus-visible {
+  border-color: #eb1000;
+  outline: none;
+}
+
+html[data-theme='dark'] .nash-team-role-select {
+  background: #1c2028;
+  border-color: rgb(255 255 255 / 16%);
+}
+
 .nash-team-remove {
   border: 0;
   background: transparent;
