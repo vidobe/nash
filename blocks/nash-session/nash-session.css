@@ -11141,6 +11141,219 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   margin: 0 0 0 6px;
 }
 
+/* Requirements visual fit breakdown */
+.nash-session .nash-ed-req-summary {
+  --req-ootb: var(--ed-good, #2d7a47);
+  --req-config: #2563eb;
+  --req-custom: var(--ed-warn, #a66a08);
+  --req-partner: #7c5cbf;
+  --req-clarify: var(--ed-ink-4, #8a8880);
+  --req-unsupported: var(--ed-risk, #c93326);
+  --req-other: var(--ed-ink-3, #6b6963);
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+:root[data-theme='dark'] .nash-session .nash-ed-req-summary {
+  --req-config: #5b9bf8;
+  --req-partner: #a78bfa;
+}
+
+.nash-session .nash-ed-req-summary__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.nash-session .nash-ed-req-summary__hero {
+  font-size: 13.5px;
+  color: var(--ed-ink-2);
+  letter-spacing: -0.005em;
+}
+
+.nash-session .nash-ed-req-summary__hero strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ed-ink);
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+
+.nash-session .nash-ed-req-summary__sub {
+  font-size: 12px;
+  color: var(--ed-ink-3);
+}
+
+.nash-session .nash-ed-req-bar {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  gap: 2px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ed-bg-elev);
+}
+
+.nash-session .nash-ed-req-bar__seg {
+  flex-basis: 0;
+  min-width: 4px;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: var(--seg-color, var(--req-other));
+  transition: opacity 0.14s ease, filter 0.14s ease;
+}
+
+.nash-session .nash-ed-req-bar__seg:hover {
+  filter: brightness(1.12);
+}
+
+.nash-session .nash-ed-req-summary.has-filter .nash-ed-req-bar__seg:not(.is-active) {
+  opacity: 0.28;
+}
+
+.nash-session .nash-ed-req-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.nash-session .nash-ed-req-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ed-bg-elev);
+  color: var(--ed-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nash-session .nash-ed-req-stat:hover {
+  background: var(--ed-bg-hover);
+}
+
+.nash-session .nash-ed-req-stat.is-active {
+  box-shadow: inset 0 0 0 1.5px var(--seg-color, var(--ed-accent));
+  background: var(--ed-bg-hover);
+}
+
+.nash-session .nash-ed-req-summary.has-filter .nash-ed-req-stat:not(.is-active) {
+  opacity: 0.55;
+}
+
+.nash-session .nash-ed-req-summary.has-filter .nash-ed-req-stat:not(.is-active):hover {
+  opacity: 0.9;
+}
+
+.nash-session .nash-ed-req-stat__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nash-session .nash-ed-req-stat__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--seg-color, var(--req-other));
+}
+
+.nash-session .nash-ed-req-stat__label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ed-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nash-session .nash-ed-req-stat__nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nash-session .nash-ed-req-stat__pct {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ed-ink);
+}
+
+.nash-session .nash-ed-req-stat__count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ed-ink-4);
+}
+
+.nash-session .nash-ed-req-stat__track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ed-rule);
+  overflow: hidden;
+}
+
+.nash-session .nash-ed-req-stat__fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--seg-color, var(--req-other));
+}
+
+.nash-session .nash-ed-req-bar__seg--ootb,
+.nash-session .nash-ed-req-stat--ootb {
+  --seg-color: var(--req-ootb);
+}
+
+.nash-session .nash-ed-req-bar__seg--config,
+.nash-session .nash-ed-req-stat--config {
+  --seg-color: var(--req-config);
+}
+
+.nash-session .nash-ed-req-bar__seg--custom,
+.nash-session .nash-ed-req-stat--custom {
+  --seg-color: var(--req-custom);
+}
+
+.nash-session .nash-ed-req-bar__seg--partner,
+.nash-session .nash-ed-req-stat--partner {
+  --seg-color: var(--req-partner);
+}
+
+.nash-session .nash-ed-req-bar__seg--clarify,
+.nash-session .nash-ed-req-stat--clarify {
+  --seg-color: var(--req-clarify);
+}
+
+.nash-session .nash-ed-req-bar__seg--unsupported,
+.nash-session .nash-ed-req-stat--unsupported {
+  --seg-color: var(--req-unsupported);
+}
+
+.nash-session .nash-ed-req-bar__seg--other,
+.nash-session .nash-ed-req-stat--other {
+  --seg-color: var(--req-other);
+}
+
 /* Right rail sections & links */
 .nash-session .nash-ed-rail__section {
   display: flex;

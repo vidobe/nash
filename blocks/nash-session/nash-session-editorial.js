@@ -847,6 +847,62 @@ function fitTone(fit) {
   return 'nash-ed-tag--accent';
 }
 
+function fitCategoryKey(fit) {
+  const s = String(fit || '').toLowerCase();
+  if (s === 'out of the box' || s === 'covered') return 'ootb';
+  if (s === 'configuration') return 'config';
+  if (s === 'custom build' || s === 'partially covered') return 'custom';
+  if (s.includes('partner') || s.includes('third party')) return 'partner';
+  if (s.includes('clarification') || s.includes('tbd') || s.includes('pending')) return 'clarify';
+  if (s.includes('not supported') || s.includes('not covered') || s.includes('gap')) return 'unsupported';
+  return 'other';
+}
+
+function renderReqSummaryHtml(reqs, counts, categories) {
+  const total = reqs.length;
+  if (!total || !categories.length) return '';
+
+  const ootbCount = (counts['Out of the box'] || 0) + (counts.Covered || 0);
+  const configCount = counts.Configuration || 0;
+  const nativeCount = ootbCount + configCount;
+  const nativePct = Math.round((nativeCount / total) * 100);
+  const headline = nativeCount > 0
+    ? `<span class="nash-ed-req-summary__hero"><strong>${nativePct}%</strong> native fit</span><span class="nash-ed-req-summary__sub">${nativeCount} of ${total} out of the box or configuration</span>`
+    : `<span class="nash-ed-req-summary__hero">Fit distribution</span><span class="nash-ed-req-summary__sub">${total} requirements assessed</span>`;
+
+  const barSegments = categories.map((cat) => {
+    const count = counts[cat] || 0;
+    const pct = Math.round((count / total) * 100);
+    const key = fitCategoryKey(cat);
+    return `<button type="button" class="nash-ed-req-bar__seg nash-ed-req-bar__seg--${key}" data-req-filter="${escapeHtml(cat)}" style="flex-grow:${count}" title="${escapeHtml(`${cat}: ${count} (${pct}%)`)}" aria-label="${escapeHtml(`Filter by ${cat}: ${count} requirements, ${pct}%`)}"></button>`;
+  }).join('');
+
+  const statCards = categories.map((cat) => {
+    const count = counts[cat] || 0;
+    const pct = Math.round((count / total) * 100);
+    const exactPct = (count / total) * 100;
+    const pctLabel = count > 0 && pct === 0 ? '<1%' : `${pct}%`;
+    const key = fitCategoryKey(cat);
+    return `<button type="button" class="nash-ed-req-stat nash-ed-req-stat--${key}" data-req-filter="${escapeHtml(cat)}" aria-pressed="false">
+      <span class="nash-ed-req-stat__head">
+        <span class="nash-ed-req-stat__dot" aria-hidden="true"></span>
+        <span class="nash-ed-req-stat__label">${escapeHtml(cat)}</span>
+      </span>
+      <span class="nash-ed-req-stat__nums">
+        <strong class="nash-ed-req-stat__pct">${pctLabel}</strong>
+        <span class="nash-ed-req-stat__count">${count}</span>
+      </span>
+      <span class="nash-ed-req-stat__track" aria-hidden="true"><span class="nash-ed-req-stat__fill" style="width:${exactPct.toFixed(1)}%"></span></span>
+    </button>`;
+  }).join('');
+
+  return `<div class="nash-ed-req-summary" aria-label="Requirements fit breakdown">
+    <div class="nash-ed-req-summary__head">${headline}</div>
+    <div class="nash-ed-req-bar" role="group" aria-label="Proportional fit bar">${barSegments}</div>
+    <div class="nash-ed-req-stats">${statCards}</div>
+  </div>`;
+}
+
 function renderReqRowHtml(r) {
   const fit = r.fit || r.status || '';
   const refs = (r.evidenceRefs || []).filter((e) => /^E\d+$/i.test(e));
@@ -871,11 +927,13 @@ function renderRequirementsTab(view) {
   }, {});
   const extraFits = Object.keys(counts).filter((k) => !FIT_FILTERS.includes(k));
   const filters = [...FIT_FILTERS, ...extraFits].filter((f) => f === 'all' || counts[f]);
+  const categories = filters.filter((f) => f !== 'all');
 
   const html = `
     <section class="nash-ed-section" id="ed-req-matrix">
       <span class="nash-ed-kicker">RFP / RFI Traceability</span>
       <h2 class="nash-ed-h2">Requirements matrix (${reqs.length})</h2>
+      ${renderReqSummaryHtml(reqs, counts, categories)}
       <div class="nash-ed-req-controls">
         <div class="nash-ed-req-search-wrap">
           <span class="nash-ed-req-prompt" aria-hidden="true">&gt;</span>
@@ -1430,7 +1488,7 @@ export function wireEditorialReport(block, {
   const searchInput = report.querySelector('#reqSearchInput');
   const reqTbody = report.querySelector('#reqTableBody');
   const reqCountEl = report.querySelector('#reqVisibleCount');
-  const reqChips = [...report.querySelectorAll('[data-req-filter]')];
+  const reqFilterControls = [...report.querySelectorAll('[data-req-filter]')];
   let activeReqFilter = 'all';
 
   const applyReqFilter = () => {
@@ -1445,14 +1503,22 @@ export function wireEditorialReport(block, {
       if (show) visible += 1;
     });
     if (reqCountEl) reqCountEl.textContent = `${visible} shown`;
+    reqFilterControls.forEach((ctrl) => {
+      const isActive = (ctrl.dataset.reqFilter || 'all') === activeReqFilter;
+      ctrl.classList.toggle('is-active', isActive);
+      if (ctrl.hasAttribute('aria-pressed')) ctrl.setAttribute('aria-pressed', String(isActive));
+    });
+    const summaryEl = report.querySelector('.nash-ed-req-summary');
+    summaryEl?.classList.toggle('has-filter', activeReqFilter !== 'all');
     updateScrollProgress();
   };
 
   searchInput?.addEventListener('input', applyReqFilter, { signal });
-  reqChips.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      activeReqFilter = chip.dataset.reqFilter || 'all';
-      reqChips.forEach((c) => c.classList.toggle('is-active', c === chip));
+  reqFilterControls.forEach((ctrl) => {
+    ctrl.addEventListener('click', () => {
+      const next = ctrl.dataset.reqFilter || 'all';
+      const isSummaryControl = !ctrl.classList.contains('nash-ed-req-chip');
+      activeReqFilter = (isSummaryControl && next === activeReqFilter) ? 'all' : next;
       applyReqFilter();
     }, { signal });
   });
