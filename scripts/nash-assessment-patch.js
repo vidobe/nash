@@ -19,6 +19,7 @@ const SUPPORTED_KEYS = new Set([
   'competitors',
   'deliveryPath',
   'verificationGates',
+  'publicReferences',
 ]);
 
 export const PATCH_PROMPT_INSTRUCTIONS = [
@@ -47,7 +48,8 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '      "useCases": [{ "op": "upsert|remove", "match": "...", "value": { ... } }],',
   '      "competitors": [{ "op": "upsert|remove", "match": "...", "value": { ... } }],',
   '      "deliveryPath": [...],',
-  '      "verificationGates": [{ "op": "upsert|remove", "match": "...", "value": { ... } }]',
+  '      "verificationGates": [{ "op": "upsert|remove", "match": "...", "value": { ... } }],',
+  '      "publicReferences": [{ "op": "upsert|remove", "match": "<title or url>", "value": { "title": "...", "url": "https://...", "kind": "customer-story|product-doc|analyst", "relevance": "...", "supports": "..." } }]',
   '    }',
   '  }',
   '- Include ONLY the keys inside "patch" that actually change. Omit everything else.',
@@ -61,13 +63,13 @@ function deepClone(value) {
 
 function itemKey(item) {
   if (!item || typeof item !== 'object') return '';
-  return norm(item.name || item.title || item.product || item.id || '');
+  return norm(item.name || item.title || item.url || item.product || item.id || '');
 }
 
 function matchesItem(item, query) {
   const q = norm(query);
   if (!q || !item || typeof item !== 'object') return false;
-  const candidates = [item.name, item.title, item.product, item.slug, item.id]
+  const candidates = [item.name, item.title, item.url, item.product, item.slug, item.id]
     .map(norm)
     .filter(Boolean);
   return candidates.some((c) => c === q || c.includes(q) || q.includes(c));
@@ -163,8 +165,9 @@ function applyListOps(existing, ops, { preserveFields = false } = {}) {
   const list = Array.isArray(existing) ? existing.map((item) => deepClone(item)) : [];
   if (!Array.isArray(ops)) return list;
 
-  ops.forEach((op) => {
-    if (!op || typeof op !== 'object') return;
+  ops.forEach((rawOp) => {
+    if (!rawOp || typeof rawOp !== 'object') return;
+    const op = rawOp.op || rawOp.value || rawOp.match ? rawOp : { op: 'upsert', value: rawOp };
     const action = norm(op.op || (op.match ? 'replace' : 'upsert'));
     const target = op.match || itemKey(op.value);
 
@@ -306,6 +309,14 @@ export function applyAssessmentPatch(assessment, patchObj, { author = '', now = 
       { preserveFields: true },
     );
     appliedKeys.push('verificationGates');
+  }
+  if (Array.isArray(scoped.publicReferences)) {
+    next.publicReferences = applyListOps(
+      next.publicReferences,
+      scoped.publicReferences,
+      { preserveFields: true },
+    );
+    appliedKeys.push('publicReferences');
   }
 
   const overrides = Array.isArray(next.overrides) ? next.overrides : [];
