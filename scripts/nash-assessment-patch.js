@@ -52,6 +52,7 @@ export const PATCH_PROMPT_INSTRUCTIONS = [
   '      "publicReferences": [{ "op": "upsert|remove", "match": "<title or url>", "value": { "title": "...", "url": "https://...", "kind": "customer-story|product-documentation|trust-compliance|other", "relevance": "...", "supports": "...", "verification": "...", "limitation": "..." } }]',
   '    }',
   '  }',
+  '- UI section mapping (Summary tab): "Solution Rationale / Why Adobe is the right solution" (intro narrative) = executive.summary; "Why this Adobe stack" (per-product items) = solutions[].role, solutions[].rationale, solutions[].deployment; "Customer references" = publicReferences; "Trials, open pilots & VIP programs" = executive.programs.',
   '- Include ONLY the keys inside "patch" that actually change. Omit everything else.',
 ].join('\n');
 
