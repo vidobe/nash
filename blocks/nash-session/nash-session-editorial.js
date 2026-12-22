@@ -396,25 +396,30 @@ function renderSummaryTab(assessment, view) {
 
       <div class="nash-ed-summary-group" id="ed-programs">
         <div class="nash-ed-subhead">Trials, open pilots &amp; VIP programs</div>
-        ${programs.length ? `<div class="nash-ed-programs-list">
-          ${programs.map((p) => {
+        ${programs.length ? `<div class="nash-ed-table-wrap">
+          <table class="nash-ed-table">
+            <thead>
+              <tr><th>Program</th><th>Product &amp; type</th><th>Eligibility &amp; caveats</th></tr>
+            </thead>
+            <tbody>
+              ${programs.map((p) => {
     const sources = normalizeProgramSources(p.source || p.sources || p.url || p.link);
     const primaryLink = sources.find((s) => s.url)?.url || '';
     const nameText = escapeHtml(p.name || p.product);
     const titleHtml = primaryLink
       ? `<a class="nash-ed-program-link" href="${escapeHtml(primaryLink)}" target="_blank" rel="noopener noreferrer">${nameText} &nearr;</a>`
       : nameText;
-    const badge = formatProgramType(p.type || p.programType || p.category);
+    const productType = [p.product, formatProgramType(p.type || p.programType || p.category)]
+      .filter(Boolean).join(' · ');
     const body = programBodyText(p);
-    return `<div class="nash-ed-sol-row">
-            <div class="nash-ed-sol-row__head">
-              <span class="nash-ed-sol-row__name">${titleHtml}</span>
-              <span class="nash-ed-sol-row__role">${escapeHtml(badge)}</span>
-            </div>
-            ${body ? `<div class="nash-ed-sol-row__body">${escapeHtml(body)}</div>` : ''}
-            ${p.product ? `<div class="nash-ed-sol-row__deps">${escapeHtml(p.product)}</div>` : ''}
-          </div>`;
+    return `<tr>
+                <td><strong>${titleHtml}</strong></td>
+                <td>${escapeHtml(productType)}</td>
+                <td>${escapeHtml(body)}</td>
+              </tr>`;
   }).join('')}
+            </tbody>
+          </table>
         </div>
         <p class="nash-ed-programs-footnote">Availability and eligibility change frequently — always verify with the relevant Adobe product team before offering any trial, pilot, or VIP program to the customer.</p>` : '<p class="nash-ed-lead-note">No active Adobe trials, open pilots, or VIP programs were verified in this run. Check internal Adobe channels or re-run to refresh current program availability.</p>'}
       </div>
