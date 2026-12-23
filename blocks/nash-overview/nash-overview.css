@@ -738,72 +738,72 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
   --cg-1: var(--glow-1);
   --cg-2: var(--glow-2, var(--glow-1));
   --cg-3: var(--glow-3, var(--glow-2, var(--glow-1)));
-  --cg-wash: 0.065;
-  --cg-halo: 0.16;
-  --cg-halo-hover: 0.24;
-  --cg-ring: 0.14;
+  --cg-wash: 0.032;
+  --cg-halo: 0.08;
+  --cg-halo-hover: 0.14;
+  --cg-ring: 0.08;
 }
 
 html[data-theme='dark'] .nash-overview .nash-overview-card[data-glow-count] {
   --cg-1: var(--glow-dark-1);
   --cg-2: var(--glow-dark-2, var(--glow-dark-1));
   --cg-3: var(--glow-dark-3, var(--glow-dark-2, var(--glow-dark-1)));
-  --cg-wash: 0.11;
-  --cg-halo: 0.24;
-  --cg-halo-hover: 0.34;
-  --cg-ring: 0.2;
+  --cg-wash: 0.048;
+  --cg-halo: 0.11;
+  --cg-halo-hover: 0.18;
+  --cg-ring: 0.11;
 }
 
 .nash-overview .nash-overview-card[data-glow-count='1'] {
-  background-image: radial-gradient(110% 85% at 18% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%);
+  background-image: radial-gradient(100% 72% at 18% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 58%);
   box-shadow:
     var(--ov-card-shadow),
     0 0 0 1px rgb(var(--cg-1) / var(--cg-ring)),
-    0 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo));
+    0 8px 22px -14px rgb(var(--cg-1) / var(--cg-halo));
 }
 
 .nash-overview .nash-overview-card[data-glow-count='1']:hover {
   box-shadow:
     var(--ov-card-shadow-hover),
     0 0 0 1px rgb(var(--cg-1) / var(--cg-halo-hover)),
-    0 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover));
+    0 10px 26px -12px rgb(var(--cg-1) / var(--cg-halo-hover));
 }
 
 .nash-overview .nash-overview-card[data-glow-count='2'] {
   background-image:
-    radial-gradient(80% 85% at 12% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%),
-    radial-gradient(80% 85% at 88% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 68%);
+    radial-gradient(75% 72% at 12% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 58%),
+    radial-gradient(75% 72% at 88% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 58%);
   box-shadow:
     var(--ov-card-shadow),
-    -10px 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo)),
-    10px 8px 24px -12px rgb(var(--cg-2) / var(--cg-halo));
+    -10px 8px 22px -14px rgb(var(--cg-1) / var(--cg-halo)),
+    10px 8px 22px -14px rgb(var(--cg-2) / var(--cg-halo));
 }
 
 .nash-overview .nash-overview-card[data-glow-count='2']:hover {
   box-shadow:
     var(--ov-card-shadow-hover),
-    -12px 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover)),
-    12px 10px 28px -10px rgb(var(--cg-2) / var(--cg-halo-hover));
+    -12px 10px 26px -12px rgb(var(--cg-1) / var(--cg-halo-hover)),
+    12px 10px 26px -12px rgb(var(--cg-2) / var(--cg-halo-hover));
 }
 
 .nash-overview .nash-overview-card[data-glow-count='3'] {
   background-image:
-    radial-gradient(65% 85% at 10% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 68%),
-    radial-gradient(65% 85% at 50% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 68%),
-    radial-gradient(65% 85% at 90% 100%, rgb(var(--cg-3) / var(--cg-wash)) 0%, transparent 68%);
+    radial-gradient(60% 72% at 10% 100%, rgb(var(--cg-1) / var(--cg-wash)) 0%, transparent 58%),
+    radial-gradient(60% 72% at 50% 100%, rgb(var(--cg-2) / var(--cg-wash)) 0%, transparent 58%),
+    radial-gradient(60% 72% at 90% 100%, rgb(var(--cg-3) / var(--cg-wash)) 0%, transparent 58%);
   box-shadow:
     var(--ov-card-shadow),
-    -14px 8px 24px -12px rgb(var(--cg-1) / var(--cg-halo)),
-    0 10px 24px -12px rgb(var(--cg-2) / var(--cg-halo)),
-    14px 8px 24px -12px rgb(var(--cg-3) / var(--cg-halo));
+    -14px 8px 22px -14px rgb(var(--cg-1) / var(--cg-halo)),
+    0 10px 22px -14px rgb(var(--cg-2) / var(--cg-halo)),
+    14px 8px 22px -14px rgb(var(--cg-3) / var(--cg-halo));
 }
 
 .nash-overview .nash-overview-card[data-glow-count='3']:hover {
   box-shadow:
     var(--ov-card-shadow-hover),
-    -16px 10px 28px -10px rgb(var(--cg-1) / var(--cg-halo-hover)),
-    0 12px 28px -10px rgb(var(--cg-2) / var(--cg-halo-hover)),
-    16px 10px 28px -10px rgb(var(--cg-3) / var(--cg-halo-hover));
+    -16px 10px 26px -12px rgb(var(--cg-1) / var(--cg-halo-hover)),
+    0 12px 26px -12px rgb(var(--cg-2) / var(--cg-halo-hover)),
+    16px 10px 26px -12px rgb(var(--cg-3) / var(--cg-halo-hover));
 }
 
 .nash-overview .nash-overview-card.generating {
