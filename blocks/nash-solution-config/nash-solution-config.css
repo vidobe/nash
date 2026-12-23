@@ -14,9 +14,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1100px;
-  padding: 14px 32px;
-  margin: 0 auto;
+  padding: 14px 36px;
 }
 
 .nash-solution-config .nash-config-breadcrumb {
@@ -64,16 +62,13 @@
   color: var(--ink, #141413);
 }
 
-/* Two-column Claude editorial layout: sticky left Contents + centered reading column */
+/* Two-column editorial layout: left-anchored Contents rail + wide reading column */
 .nash-solution-config .nash-config-layout {
   display: grid;
-  grid-template-columns: 200px minmax(0, 680px);
+  grid-template-columns: 220px minmax(0, 1fr);
   align-items: start;
-  justify-content: center;
-  gap: 64px;
-  max-width: 1100px;
-  padding: 0 32px;
-  margin: 0 auto;
+  gap: 48px;
+  padding: 0 40px 0 36px;
 }
 
 /* Sticky left Contents rail */
@@ -129,9 +124,10 @@
   font-weight: 500;
 }
 
-/* Centered reading column */
+/* Wide reading column */
 .nash-solution-config .nash-config-article {
   min-width: 0;
+  max-width: 980px;
 }
 
 .nash-solution-config .nash-config-hero {
@@ -254,7 +250,7 @@
 
 @media (width < 920px) {
   .nash-solution-config .nash-config-layout {
-    grid-template-columns: minmax(0, 680px);
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 
