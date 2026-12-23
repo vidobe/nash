@@ -25,6 +25,46 @@ html[data-theme="dark"] .nash-overview {
   --ov-card-shadow-hover: 0 6px 18px rgb(0 0 0 / 38%);
 }
 
+/* Lock top header/stats/toolbar on desktop so only the cards area scrolls */
+@media (width >= 900px) {
+  body:has(.nash-overview) main {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body:has(.nash-overview) main > .section,
+  body:has(.nash-overview) .nash-overview-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .nash-overview {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .nash-overview .nash-overview-head,
+  .nash-overview .nash-overview-stats,
+  .nash-overview .nash-overview-notif {
+    flex-shrink: 0;
+  }
+
+  .nash-overview .nash-overview-toolbar {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border, rgb(20 20 19 / 10%));
+  }
+
+  .nash-overview .nash-overview-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* ── Notification banner ─────────────────────────────── */
 
 .nash-overview .nash-overview-notif {
