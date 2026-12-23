@@ -128,6 +128,7 @@ export function decorateMain(main) {
 }
 
 let appRouteInProgress = false;
+let currentRoutePath = `${window.location.pathname}${window.location.search}`;
 
 async function navigateAppMain(url, pushState = true) {
   if (appRouteInProgress) return;
@@ -146,6 +147,7 @@ async function navigateAppMain(url, pushState = true) {
   if (target.pathname === window.location.pathname
     && target.pathname.replace(/\/$/, '') === '/indextest') {
     if (pushState) window.history.pushState({ nashRoute: true }, '', target);
+    currentRoutePath = `${target.pathname}${target.search}`;
     document.dispatchEvent(new CustomEvent('nash:session-route', {
       detail: { url: target.href },
     }));
@@ -166,6 +168,7 @@ async function navigateAppMain(url, pushState = true) {
     if (!nextMain || !currentMain) throw new Error('Route response did not contain main content');
 
     if (pushState) window.history.pushState({ nashRoute: true }, '', target);
+    currentRoutePath = `${target.pathname}${target.search}`;
     currentMain.replaceWith(nextMain);
     decorateMain(nextMain);
     await loadSections(nextMain);
@@ -270,6 +273,8 @@ async function loadLazy(doc) {
       navigateAppMain(event.detail.url);
     });
     window.addEventListener('popstate', () => {
+      const nextPath = `${window.location.pathname}${window.location.search}`;
+      if (nextPath === currentRoutePath) return;
       navigateAppMain(window.location.href, false);
     });
   }

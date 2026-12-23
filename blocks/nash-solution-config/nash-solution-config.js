@@ -63,6 +63,19 @@ function attachTocSpy(tocList) {
     });
   };
 
+  tocList.addEventListener('click', (e) => {
+    const link = e.target.closest('.nash-config-toc-link');
+    if (!link) return;
+    const id = link.getAttribute('href')?.replace(/^#/, '');
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return;
+    e.preventDefault();
+    const top = target.getBoundingClientRect().top + window.scrollY - 76;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    window.history.replaceState(null, '', `#${id}`);
+    setActive(id);
+  });
+
   if (typeof IntersectionObserver === 'undefined') return;
   const observer = new IntersectionObserver((entries) => {
     const visible = entries

@@ -1,11 +1,10 @@
 .interview-questions {
   display: grid;
-  grid-template-columns: 200px minmax(0, 680px);
-  justify-content: center;
-  gap: 64px;
-  max-width: 1100px;
-  padding: 28px 32px 72px;
-  margin: 0 auto;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 48px;
+  max-width: none;
+  padding: 28px 40px 72px 36px;
+  margin: 0;
   border: 0;
   background: transparent;
   font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
@@ -14,6 +13,7 @@
 .interview-questions .interview-questions-inner {
   grid-column: 2;
   min-width: 0;
+  max-width: 980px;
   scroll-margin-top: 84px;
 }
 
@@ -55,8 +55,9 @@
 
 @media (width < 920px) {
   .interview-questions {
-    grid-template-columns: minmax(0, 680px);
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
+    padding: 24px 24px 64px;
   }
 
   .interview-questions .interview-questions-inner {
