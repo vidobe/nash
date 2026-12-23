@@ -138,6 +138,7 @@ export default async function decorate(block) {
           Edit in DA
         </a>
       </div>
+      <div class="nash-config-top-progress" aria-hidden="true"></div>
     </div>
     <div class="nash-config-layout">
       <aside class="nash-config-toc" aria-label="Contents">
@@ -170,6 +171,17 @@ export default async function decorate(block) {
   const tocList = block.querySelector('.nash-config-toc-list');
   syncInterviewTocLink(tocList);
   attachTocSpy(tocList);
+
+  const topProgress = block.querySelector('.nash-config-top-progress');
+  const updateScrollProgress = () => {
+    if (!topProgress) return;
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const ratio = Math.max(0, Math.min(1, window.scrollY / max));
+    topProgress.style.transform = `scaleX(${ratio})`;
+  };
+  window.addEventListener('scroll', updateScrollProgress, { passive: true });
+  window.addEventListener('resize', updateScrollProgress, { passive: true });
+  updateScrollProgress();
 
   document.dispatchEvent(new CustomEvent('nash:page-title', { detail: { title: solutionName }, bubbles: true }));
 }

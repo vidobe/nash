@@ -1,12 +1,35 @@
+/* Unblock position: sticky on Solution Skills pages (main defaults to overflow-y: auto) */
+body:has(.nash-solution-config) main {
+  overflow: visible;
+}
+
 .nash-solution-config {
   padding: 0 0 24px;
   font-family: var(--sans, 'Adobe Clean', system-ui, sans-serif);
 }
 
-/* Subtle top breadcrumb strip */
+/* Sticky top breadcrumb strip + reading progress bar */
 .nash-solution-config .nash-config-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--background-color, #faf9f5);
   border-bottom: 1px solid var(--border, rgb(20 20 19 / 10%));
   margin-bottom: 44px;
+}
+
+.nash-solution-config .nash-config-top-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ed-accent, #eb4d3d);
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 21;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .nash-solution-config .nash-config-topbar-inner {
@@ -74,7 +97,10 @@
 /* Sticky left Contents rail */
 .nash-solution-config .nash-config-toc {
   position: sticky;
-  top: 84px;
+  top: 72px;
+  align-self: start;
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
   padding-top: 6px;
 }
 
