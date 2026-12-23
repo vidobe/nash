@@ -155,6 +155,39 @@ export function editorialThemeToggleHtml() {
   </button>`;
 }
 
+function renderCompletenessNote(assessment, view, score) {
+  const missing = [];
+  const hasVerdict = Boolean(assessment.verdict || view.meta?.verdict);
+  const hasDims = (Array.isArray(assessment.dimensions) && assessment.dimensions.length > 0)
+    || (Array.isArray(view.dimensions) && view.dimensions.length > 0);
+  const hasUseCases = Array.isArray(view.useCases) && view.useCases.length > 0;
+  const hasRequirements = Array.isArray(view.requirements) && view.requirements.length > 0;
+  const hasGates = (Array.isArray(view.decision?.gates) && view.decision.gates.length > 0)
+    || (Array.isArray(view.gates) && view.gates.length > 0);
+
+  if (!hasVerdict) missing.push('stored verdict');
+  if (score === null) missing.push('fit score');
+  if (!hasDims) missing.push('dimension ratings');
+  if (!hasUseCases) missing.push('priority use cases');
+  if (!hasGates) missing.push('decision gates');
+  if (!hasRequirements && (!hasVerdict || !hasUseCases || !hasGates)) {
+    missing.push('requirements matrix');
+  }
+
+  if (!missing.length) return '';
+
+  const isUnscoredOnly = hasVerdict && missing.length === 1 && score === null;
+  const badge = isUnscoredOnly ? 'Unscored' : 'Partial data';
+  const copy = isUnscoredOnly
+    ? 'Full v2 report — numeric fit score was not recorded for this assessment.'
+    : `Older or incomplete format — missing ${missing.join(', ')}. Re-run to generate the full v2 report.`;
+
+  return `<aside class="nash-ed-hero__notice" role="note" aria-label="Assessment completeness note">
+    <span class="nash-ed-hero__notice-badge">${badge}</span>
+    <span class="nash-ed-hero__notice-text">${escapeHtml(copy)}</span>
+  </aside>`;
+}
+
 function renderHeroHtml(assessment, view) {
   const company = assessment.company || view.meta?.company || 'Qualification Report';
   const assessName = assessmentTitle(assessment);
@@ -236,6 +269,7 @@ function renderHeroHtml(assessment, view) {
       </div>
     </div>
     ${standfirstHtml}
+    ${renderCompletenessNote(assessment, view, score)}
   </section>`;
 }
 

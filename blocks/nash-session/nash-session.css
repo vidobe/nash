@@ -9501,6 +9501,42 @@ html[data-theme="dark"] .nash-session.nash-session--workspace .nash-session-work
   max-width: 72ch;
 }
 
+.nash-session .nash-ed-hero__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border: 1px dashed rgb(180 83 9 / 38%);
+  border-radius: 10px;
+  background: rgb(180 83 9 / 6%);
+  font: 400 13px/1.45 var(--ed-sans);
+  color: var(--ed-ink-2);
+}
+
+.nash-session .nash-ed-hero__notice-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(180 83 9 / 14%);
+  color: var(--amber, #b45309);
+  font: 600 11px/1.5 var(--ed-sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .nash-session .nash-ed-hero__notice {
+  border-color: rgb(251 191 36 / 30%);
+  background: rgb(251 191 36 / 7%);
+}
+
+html[data-theme="dark"] .nash-session .nash-ed-hero__notice-badge {
+  background: rgb(251 191 36 / 16%);
+  color: #f5c36c;
+}
+
 .nash-session .nash-ed-hero__meta {
   flex: 1;
   min-width: 0;
