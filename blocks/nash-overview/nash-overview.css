@@ -704,6 +704,25 @@ html[data-theme='dark'] .nash-overview-picker-backdrop .nash-overview-pillar-dot
   font: 400 12px/1.3 var(--sans, adobe-clean, system-ui, sans-serif);
 }
 
+.nash-overview .nash-overview-incomplete-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px dashed rgb(180 83 9 / 40%);
+  border-radius: 999px;
+  background: rgb(180 83 9 / 8%);
+  color: var(--amber, #b45309);
+  font: 500 10.5px/1.4 var(--sans, adobe-clean, system-ui, sans-serif);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .nash-overview .nash-overview-incomplete-badge {
+  border-color: rgb(251 191 36 / 32%);
+  background: rgb(251 191 36 / 9%);
+  color: #f5c36c;
+}
+
 .nash-overview .nash-overview-tile-cta {
   flex: none;
   color: var(--ink-70, #4b4a45);

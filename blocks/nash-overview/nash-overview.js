@@ -583,6 +583,45 @@ function tileOwnerDate(r) {
   return [owner, r.time].filter(Boolean).join(' · ');
 }
 
+/**
+ * Flags completed assessments that are missing full v2 report data or metadata.
+ * Returns null for complete assessments and in-progress drafts/runs.
+ */
+function assessmentCompleteness(r) {
+  if (!r || r.status !== 'done') return null;
+  const missing = [];
+  if (!r.verdict) missing.push('verdict & v2 sections');
+  if (r.score == null) missing.push('fit score');
+  if (!r.dimensions?.length) missing.push('dimension scores');
+  if (!r.solutions) missing.push('solution scope');
+  if (!missing.length) return null;
+  if (r.verdict && missing.length === 1 && r.score == null) {
+    return { label: 'Unscored', detail: 'Full v2 report — missing fit score' };
+  }
+  return {
+    label: 'Partial data',
+    detail: `Older or incomplete format — missing ${missing.join(', ')}`,
+  };
+}
+
+function completenessBadgeHtml(r) {
+  const info = assessmentCompleteness(r);
+  if (!info) return '';
+  return `<span class="nash-overview-incomplete-badge" title="${esc(info.detail)}">${esc(info.label)}</span>`;
+}
+
+function groupCompletenessBadgeHtml(group) {
+  const flagged = group.map((r) => ({ r, info: assessmentCompleteness(r) })).filter((x) => x.info);
+  if (!flagged.length) return '';
+  const label = flagged.length === group.length
+    ? 'Partial data'
+    : `${flagged.length} partial`;
+  const detail = flagged
+    .map(({ r, info }) => `${r.assessmentName || r.company}: ${info.detail}`)
+    .join('\n');
+  return `<span class="nash-overview-incomplete-badge" title="${esc(detail)}">${esc(label)}</span>`;
+}
+
 function buildCard(r) {
   const card = document.createElement('div');
   const live = r.status === 'generating' && !r.stalled;
@@ -612,7 +651,7 @@ function buildCard(r) {
       ${tileDimensionsBody(r)}
     </div>
     <div class="nash-overview-tile-foot">
-      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}</span>
+      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}${completenessBadgeHtml(r)}</span>
       <div class="nash-overview-menuwrap">
         <button class="nash-overview-menu-btn" aria-label="More options for ${esc(r.company || 'this assessment')}" type="button" aria-haspopup="true" aria-expanded="false">
           <svg width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -784,7 +823,7 @@ function buildOpportunityCard(group) {
       <div class="nash-overview-group-preview">${previewRows}</div>
     </div>
     <div class="nash-overview-tile-foot">
-      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}</span>
+      <span class="nash-overview-tile-meta">${tileFooterMetaHtml(pillars, meta)}${groupCompletenessBadgeHtml(group)}</span>
       <span class="nash-overview-tile-cta" aria-hidden="true">View all →</span>
     </div>
   `;
@@ -863,6 +902,7 @@ function singleTableRow(r) {
       <span class="nash-overview-t-title">${r.company ? esc(r.company) : '<span class="nash-overview-t-muted">Company not set</span>'}</span>${subName}
       ${bookmarked ? `<span class="nash-overview-t-star" aria-label="Bookmarked">${STAR}</span>` : ''}
       ${rowTeamBadge(r)}
+      ${completenessBadgeHtml(r)}
     </td>
     <td class="nash-overview-t-sols" title="${esc(solutions)}">${esc(solutions || '—')}</td>
     <td class="nash-overview-t-scorecell">${rowScoreCell(r)}</td>
@@ -895,6 +935,7 @@ function groupTableRows(group, groupIdx) {
       <td class="nash-overview-t-childname">
         <span class="nash-overview-t-branch" aria-hidden="true"></span>
         <span>${esc(label)}</span>
+        ${completenessBadgeHtml(r)}
       </td>
       <td class="nash-overview-t-sols" title="${esc(sols)}">${esc(sols || '—')}</td>
       <td class="nash-overview-t-scorecell">${rowScoreCell(r)}</td>
@@ -1112,6 +1153,7 @@ export default async function decorate(block) {
   reports = [...local, ...publishedDeduped];
 
   const stats = reportStats(reports);
+  const incompleteCount = reports.filter((r) => Boolean(assessmentCompleteness(r))).length;
 
   block.innerHTML = `
     <div class="nash-overview-head">
@@ -1132,6 +1174,7 @@ export default async function decorate(block) {
         <button class="nash-overview-fbtn" type="button" data-filter="go">Go <span>${stats.go}</span></button>
         <button class="nash-overview-fbtn" type="button" data-filter="cond">Conditional <span>${stats.cond}</span></button>
         <button class="nash-overview-fbtn" type="button" data-filter="nogo">No-go <span>${stats.nogo}</span></button>
+        ${incompleteCount > 0 ? `<button class="nash-overview-fbtn" type="button" data-filter="incomplete">Partial <span>${incompleteCount}</span></button>` : ''}
         ${stats.draft + stats.gen > 0 ? `<button class="nash-overview-fbtn" type="button" data-filter="active">In progress <span>${stats.draft + stats.gen}</span></button>` : ''}
       </div>
       <div class="nash-overview-toolbar-right">
@@ -1171,6 +1214,7 @@ export default async function decorate(block) {
   const matchesFilter = (r) => {
     if (state.filter === 'all') return true;
     if (state.filter === 'active') return r.status === 'draft' || r.status === 'generating';
+    if (state.filter === 'incomplete') return Boolean(assessmentCompleteness(r));
     if (r.status !== 'done') return false;
     const { tone } = verdictInfo(r);
     return tone === state.filter;
