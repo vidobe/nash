@@ -215,7 +215,7 @@ export async function loadTeamState(force = false) {
 export async function saveTeamFor(key, members, owner = '') {
   const slug = slugify(String(key || ''));
   if (!slug) throw new Error('Missing opportunity identifier.');
-  const ownerEmail = (owner || getUserInfo()?.email || '').trim().toLowerCase();
+  const ownerEmail = String(owner || state.teams[slug]?.owner || '').trim().toLowerCase();
   const seen = new Set();
   const cleanMembers = (Array.isArray(members) ? members : [])
     .map((m) => ({

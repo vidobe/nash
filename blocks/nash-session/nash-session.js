@@ -664,6 +664,7 @@ function startNewAnalysis(block) {
     id: newAssessmentId(),
     company: '',
     opportunity,
+    user: getUserInfo()?.email || '',
     status: 'draft',
     createdAt: Date.now(),
     solutions: [],
@@ -1237,10 +1238,12 @@ async function publishAutomatically(block, attempt = 0) {
   delete current.publishError;
   persist(current);
   try {
+    const author = current.user || getUserInfo()?.email || '';
+    if (author && !current.user) current.user = author;
     const res = await publishAssessment(
       current,
       reportHtmlForPublish(current),
-      getUserInfo()?.email || '',
+      author,
     );
     current.publishedUrl = res.url;
     current.publishedSlug = res.slug;

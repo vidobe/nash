@@ -55,6 +55,7 @@ export default async function decorate(block) {
 
   const payload = decodePayload();
   const scoringstatus = document.querySelector('meta[name="scoringstatus"]')?.content || '';
+  const metaUser = document.querySelector('meta[name="user"]')?.content?.trim() || '';
   const score = assessmentScore(payload ? {
     ...payload,
     scoringstatus: payload.scoringstatus || scoringstatus,
@@ -65,6 +66,7 @@ export default async function decorate(block) {
     ...payload,
     id: payload.id || payload.company,
     published: true,
+    user: payload.user || metaUser,
     company: payload.company,
     dr: payload.dr,
     fileName: payload.fileName,
@@ -87,6 +89,7 @@ export default async function decorate(block) {
   } : {
     id: cell(0),
     published: true,
+    user: metaUser,
     company: cell(0),
     dr: '',
     fileName: '',

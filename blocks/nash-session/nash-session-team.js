@@ -38,9 +38,15 @@ export function teamMemberCount(assessment) {
   return members.length;
 }
 
+function resolvedFallbackOwner(assessment) {
+  const recorded = String(assessment?.user || '').trim().toLowerCase();
+  if (recorded) return recorded;
+  return !assessment?.published && !assessment?.path ? (currentEmail() || '') : '';
+}
+
 export function renderTeamHeaderHtml(assessment) {
   const slug = opportunityTeamKey(assessment);
-  const fallbackOwner = assessment?.user || currentEmail() || '';
+  const fallbackOwner = resolvedFallbackOwner(assessment);
   const team = getTeamFor(slug, fallbackOwner);
   const owner = team.owner || fallbackOwner;
   const editable = canEdit(owner);
@@ -88,7 +94,7 @@ export function openTeamModal(assessment, { onCopyLink, onChange } = {}) {
 
   const slug = opportunityTeamKey(assessment);
   const title = assessment?.opportunity || assessment?.company || 'Opportunity';
-  const fallbackOwner = assessment?.user || currentEmail() || '';
+  const fallbackOwner = resolvedFallbackOwner(assessment);
 
   const backdrop = document.createElement('div');
   backdrop.className = 'nash-team-backdrop';
@@ -129,13 +135,13 @@ export function openTeamModal(assessment, { onCopyLink, onChange } = {}) {
     const savedRole = backdrop.querySelector('.nash-team-select')?.value || '';
 
     const team = getTeamFor(slug, fallbackOwner);
-    const owner = team.owner || fallbackOwner || currentEmail();
-    const ownerName = formatMemberName(owner);
+    const owner = team.owner || fallbackOwner;
+    const ownerName = owner ? formatMemberName(owner) : '';
     const editable = canEdit(owner);
     const directory = getKnownOktaUsers();
     const knownSet = new Set(directory.map((u) => u.email.toLowerCase()));
     const takenSet = new Set([
-      owner.toLowerCase(),
+      ...(owner ? [owner.toLowerCase()] : []),
       ...team.members.map((m) => m.email.toLowerCase()),
     ]);
     const suggestions = directory.filter((u) => !takenSet.has(u.email.toLowerCase()));
@@ -157,14 +163,20 @@ export function openTeamModal(assessment, { onCopyLink, onChange } = {}) {
         </p>
 
         <div class="nash-team-list">
-          <div class="nash-team-row nash-team-row--owner">
+          ${owner ? `<div class="nash-team-row nash-team-row--owner">
             <span class="nash-team-avatar">${escapeHtml(initialsFromName(ownerName, owner))}</span>
             <div class="nash-team-row__info">
-              <strong>${escapeHtml(ownerName || owner || 'Unknown creator')}</strong>
+              <strong>${escapeHtml(ownerName || owner)}</strong>
               <span>${escapeHtml(owner)} · Creator · Full access + Fluffy</span>
             </div>
             <span class="nash-team-role nash-team-role--owner">Owner</span>
-          </div>
+          </div>` : `<div class="nash-team-row nash-team-row--owner">
+            <span class="nash-team-avatar">?</span>
+            <div class="nash-team-row__info">
+              <strong>Creator not recorded</strong>
+              <span>Legacy assessment — admins can still manage this team</span>
+            </div>
+          </div>`}
 
           ${team.members.length ? team.members.map((m) => {
     const active = knownSet.has(m.email.toLowerCase());

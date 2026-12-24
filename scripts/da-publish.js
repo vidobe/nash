@@ -50,10 +50,11 @@ export function buildAssessmentDoc(a, bodyHtml, user = '') {
       throw new Error(`Only a completed, validated assessment can be published. ${errors.slice(0, 3).join(' ')}`);
     }
   }
-  const publishable = { ...a };
+  const author = a.user || user || '';
+  const publishable = { ...a, ...(author ? { user: author } : {}) };
   delete publishable.generationCheckpoint;
   delete publishable.experimentalGenerationCheckpoint;
-  return { slug: assessmentSlug(a), html: buildDaDocument(publishable, bodyHtml, user) };
+  return { slug: assessmentSlug(a), html: buildDaDocument(publishable, bodyHtml, author) };
 }
 
 /**

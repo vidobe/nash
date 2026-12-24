@@ -292,7 +292,7 @@ async function main(params) {
       const caller = user.toLowerCase();
       const adminEmail = (params.ADMIN_EMAIL || 'vgabriel@adobe.com').toLowerCase();
       const existing = store.teams[teamSlug];
-      const owner = (existing?.owner || params.owner || caller).toLowerCase();
+      const owner = (existing?.owner || params.owner || (caller !== adminEmail ? caller : '')).toLowerCase();
 
       if (caller !== adminEmail && existing?.owner && existing.owner.toLowerCase() !== caller) {
         return reply(403, { error: 'Only the opportunity creator can manage its team.' });
@@ -394,6 +394,36 @@ async function main(params) {
     // Private content (e.g. feedback): stored in DA source only, never published.
     if (!doPublish) {
       return reply(200, { ok: true, slug, path: `/${folder}/${slug}`, published: false });
+    }
+
+    // Seed the opportunity team with the creator as Owner if no roster exists yet.
+    if (folder === 'qualifications') {
+      try {
+        const um = html.match(/>\s*user\s*<\/div>\s*<div>\s*([^<]*?)\s*<\/div>/i);
+        const creator = String((um && um[1]) || user || '').trim().toLowerCase();
+        if (creator && /^[a-z0-9._%+-]+@adobe\.com$/.test(creator)) {
+          const teamUrl = `https://admin.da.live/source/${org}/${repo}/team/memberships.json`;
+          const tr = await fetch(teamUrl, { headers: daHdr });
+          let store = { teams: {} };
+          if (tr.ok) {
+            try { store = JSON.parse(await tr.text()) || { teams: {} }; } catch { store = { teams: {} }; }
+          }
+          store.teams = store.teams && typeof store.teams === 'object' ? store.teams : {};
+          if (!store.teams[slug] || !store.teams[slug].owner) {
+            store.teams[slug] = {
+              owner: creator,
+              members: Array.isArray(store.teams[slug]?.members) ? store.teams[slug].members : [],
+              updatedAt: new Date().toISOString(),
+            };
+            store.updatedAt = new Date().toISOString();
+            const tfd = new FormData();
+            tfd.append('data', new Blob([JSON.stringify(store)], { type: 'application/json' }), 'memberships.json');
+            await fetch(teamUrl, { method: 'PUT', headers: daHdr, body: tfd });
+          }
+        }
+      } catch {
+        // Non-blocking: team seeding should never fail a publish.
+      }
     }
 
     // 2) Preview, then publish. Both must succeed — a failed preview means the
