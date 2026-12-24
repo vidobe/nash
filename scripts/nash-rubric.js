@@ -358,6 +358,150 @@ const DRAFT_STANCES = [
   ['partial', /partial|custom|roadmap|planned|workaround|limited/],
 ];
 
+const GOVERNANCE_SCOPE_RE = /\b(legal|contract(?:ing)?|commercial|pricing|licen[cs](?:e|ing)|sla|service level|uptime|availability|security|infosec|privacy|gdpr|iso\s*27001|soc\s*2|compliance|audit|pen[- ]?test|encryption|residency|sovereign|dpa|liability|indemnity|insurance|support|warranty|escrow|continuity|disaster recovery|rpo|rto)\b/i;
+
+/** Splits requirement rows into Product & Tech vs Legal, Security & SLA. */
+export function classifyReqScope(req) {
+  const cat = String(req?.category || '');
+  const text = String(req?.requirement || '');
+  if (GOVERNANCE_SCOPE_RE.test(cat)) return 'governance';
+  if (GOVERNANCE_SCOPE_RE.test(text) && !/\b(author|editor|cms|page|content|component|dam|asset|search|personali[sz]|analytics|template)\b/i.test(cat)) {
+    return 'governance';
+  }
+  return 'product';
+}
+
+/** Tags custom or partner rows by the kind of work required without guessing effort. */
+export function classifyCustomKind(req) {
+  const fit = String(req?.fit || '');
+  if (fit !== 'Custom build' && fit !== 'Partner or third party') return '';
+  const text = `${req?.category || ''} ${req?.requirement || ''} ${req?.rationale || ''}`;
+  if (/\b(integrat|api|webhook|sso|oidc|saml|ldap|crm|erp|salesforce|sap|pega|connector|sync|middleware|kafka|mulesoft|endpoint|graphql)\b/i.test(text)) {
+    return 'Integration';
+  }
+  if (/\b(design system|brand|theme|css|ui|ux|template|component library|figma|layout|typography|wcag|accessibility)\b/i.test(text)) {
+    return 'Design System';
+  }
+  if (/\b(workflow|approval|publish|governance|review|translation|locali[sz]ation|sign-?off|notification|role|permission)\b/i.test(text)) {
+    return 'Workflow';
+  }
+  if (/\b(migrat|import|legacy|replatform|redirect|cutover|archive|ingest)\b/i.test(text)) {
+    return 'Migration';
+  }
+  return fit === 'Partner or third party' ? 'Partner / 3P' : 'Custom Dev';
+}
+
+/**
+ * Computes pragmatic AE/SC deal triage signals (hard blockers, evidence confidence,
+ * and triage posture) directly from an assessment view without altering rubric math.
+ */
+export function computeDealTriage(view) {
+  const weightedRules = RUBRIC.filter((rule) => rule.weight > 0);
+  const dims = Array.isArray(view?.dimensions) ? view.dimensions : [];
+  const confidenceList = Array.isArray(view?.confidence) ? view.confidence : [];
+  const reqs = Array.isArray(view?.requirements) ? view.requirements : [];
+  const hasMatrix = reqs.length > 0 || Boolean(view?.scoring?.functionalCoverage);
+
+  let evidenced = 0;
+  let lowCount = 0;
+  let defaultCount = 0;
+  const blockers = [];
+
+  weightedRules.forEach((rule) => {
+    const dim = dims.find((d) => d?.dimension === rule.dimension);
+    const conf = confidenceList.find((c) => c?.dimension === rule.dimension);
+    const rating = ratingValue(dim?.rating);
+    if (rating === 1) {
+      blockers.push({
+        kind: 'critical-dim',
+        id: rule.dimension,
+        label: `${rule.dimension} rated 1/5`,
+      });
+    }
+    const isComputedFc = rule.dimension === 'Functional Coverage' && hasMatrix;
+    const level = String(conf?.level || '').toLowerCase();
+    const isDefault = conf?.basis === 'default';
+    if (isDefault) defaultCount += 1;
+    if (isComputedFc || (!isDefault && (level === 'high' || level === 'medium'))) {
+      evidenced += 1;
+    } else {
+      lowCount += 1;
+    }
+  });
+
+  reqs.forEach((row) => {
+    if (row?.fit === 'Not supported' && priorityWeight(row?.priority) === 3) {
+      blockers.push({
+        kind: 'must-gap',
+        id: String(row.id || 'REQ'),
+        label: `${row.id || 'REQ'}: ${String(row.requirement || 'Unsupported Must requirement').slice(0, 110)}`,
+      });
+    }
+  });
+
+  const total = weightedRules.length;
+  let confLevel = 'Low';
+  if (evidenced >= 5) confLevel = 'High';
+  else if (evidenced >= 3) confLevel = 'Medium';
+
+  const verdict = String(view?.meta?.verdict || '');
+  let posture;
+  if (blockers.length > 0) {
+    posture = {
+      code: 'blocked',
+      label: 'Blocked — Hard gap',
+      shortLabel: 'Blocked',
+      tone: 'risk',
+      reason: `${blockers.length} hard ${blockers.length === 1 ? 'blocker' : 'blockers'} detected`,
+    };
+  } else if (evidenced <= 2) {
+    posture = {
+      code: 'qualify',
+      label: 'Qualify first — Low evidence',
+      shortLabel: 'Qualify first',
+      tone: 'warn',
+      reason: `Only ${evidenced} of ${total} weighted dimensions have Medium/High evidence`,
+    };
+  } else if (/^go$/i.test(verdict)) {
+    posture = {
+      code: 'pursue',
+      label: 'Pursue — Strong fit',
+      shortLabel: 'Pursue',
+      tone: 'good',
+      reason: `${evidenced}/${total} dimensions evidenced, 0 hard blockers`,
+    };
+  } else if (/no[- ]?go/i.test(verdict)) {
+    posture = {
+      code: 'nogo',
+      label: 'No-go — Misaligned',
+      shortLabel: 'No-go',
+      tone: 'risk',
+      reason: `Below threshold (${evidenced}/${total} dimensions evidenced)`,
+    };
+  } else {
+    posture = {
+      code: 'conditional',
+      label: 'Conditional — Validate gaps',
+      shortLabel: 'Conditional',
+      tone: 'warn',
+      reason: `${evidenced}/${total} dimensions evidenced, 0 hard blockers`,
+    };
+  }
+
+  return {
+    posture,
+    blockers,
+    confidence: {
+      evidenced,
+      total,
+      lowCount,
+      defaultCount,
+      level: confLevel,
+      label: `${confLevel} evidence (${evidenced}/${total} dims)`,
+    },
+  };
+}
+
 export function draftStance(answer) {
   const value = String(answer || '').trim().toLowerCase();
   if (!value) return 'open';

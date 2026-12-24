@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assessmentScore, dimensionPercent } from '../scripts/nash-scoring.js';
+import { classifyCustomKind, classifyReqScope, computeDealTriage } from '../scripts/nash-rubric.js';
 
 const legacyDimensions = () => [
   { dimension: 'Strategic Fit', scored: 12, max: 20 },
@@ -134,4 +135,80 @@ test('dimensionPercent never substitutes zero or a default maximum for missing i
   assert.equal(dimensionPercent({ scored: null, score: 12, max: 20 }), null);
   assert.equal(dimensionPercent(null), null);
   assert.equal(dimensionPercent(), null);
+});
+
+test('computeDealTriage flags low-evidence discovery opps as Qualify first', () => {
+  const rabobankLike = {
+    meta: { score: 64, verdict: 'Conditional-Go' },
+    dimensions: [
+      { dimension: 'Strategic Fit', rating: 4, weight: 20 },
+      { dimension: 'Technical Fit', rating: 3, weight: 20 },
+      { dimension: 'Functional Coverage', rating: 3, weight: 20 },
+      { dimension: 'Commercial Viability', rating: 3, weight: 15 },
+      { dimension: 'Competitive Position', rating: 3, weight: 15 },
+      { dimension: 'Delivery Risk', rating: 3, weight: 10 },
+    ],
+    confidence: [
+      { dimension: 'Strategic Fit', level: 'Medium', basis: 'evidence' },
+      { dimension: 'Technical Fit', level: 'Low', basis: 'evidence' },
+      { dimension: 'Functional Coverage', level: 'Low', basis: 'evidence' },
+      { dimension: 'Commercial Viability', level: 'Low', basis: 'default' },
+      { dimension: 'Competitive Position', level: 'Low', basis: 'default' },
+      { dimension: 'Delivery Risk', level: 'Low', basis: 'default' },
+    ],
+    requirements: [],
+  };
+  const triage = computeDealTriage(rabobankLike);
+  assert.equal(triage.posture.code, 'qualify');
+  assert.equal(triage.confidence.evidenced, 1);
+  assert.equal(triage.confidence.total, 6);
+  assert.equal(triage.confidence.level, 'Low');
+  assert.equal(triage.blockers.length, 0);
+});
+
+test('computeDealTriage escalates unsupported Must requirements and 1/5 dims as Blocked', () => {
+  const blocked = {
+    meta: { score: 74, verdict: 'Go' },
+    dimensions: [
+      { dimension: 'Strategic Fit', rating: 5, weight: 20 },
+      { dimension: 'Technical Fit', rating: 4, weight: 20 },
+      { dimension: 'Functional Coverage', rating: 4, weight: 20 },
+      { dimension: 'Commercial Viability', rating: 4, weight: 15 },
+      { dimension: 'Competitive Position', rating: 4, weight: 15 },
+      { dimension: 'Delivery Risk', rating: 3, weight: 10 },
+    ],
+    confidence: [
+      { dimension: 'Strategic Fit', level: 'High', basis: 'evidence' },
+      { dimension: 'Technical Fit', level: 'High', basis: 'evidence' },
+      { dimension: 'Commercial Viability', level: 'Medium', basis: 'evidence' },
+      { dimension: 'Competitive Position', level: 'Medium', basis: 'evidence' },
+      { dimension: 'Delivery Risk', level: 'Medium', basis: 'evidence' },
+    ],
+    requirements: [
+      {
+        id: 'ARC-065',
+        priority: 'Must',
+        fit: 'Not supported',
+        requirement: 'On-premise air-gapped deployment required',
+      },
+    ],
+  };
+  const triage = computeDealTriage(blocked);
+  assert.equal(triage.posture.code, 'blocked');
+  assert.equal(triage.blockers.length, 1);
+  assert.equal(triage.blockers[0].id, 'ARC-065');
+  assert.equal(triage.confidence.evidenced, 6);
+});
+
+test('classifyReqScope separates Legal/Security/SLA from Product & Tech', () => {
+  assert.equal(classifyReqScope({ category: 'Security & Compliance', requirement: 'ISO 27001 certification' }), 'governance');
+  assert.equal(classifyReqScope({ category: 'Contracting', requirement: '99.95% uptime SLA' }), 'governance');
+  assert.equal(classifyReqScope({ category: 'Authoring', requirement: 'WYSIWYG page editing with preview' }), 'product');
+});
+
+test('classifyCustomKind tags custom and partner rows by work type', () => {
+  assert.equal(classifyCustomKind({ fit: 'Custom build', requirement: 'Bi-directional Salesforce CRM API sync' }), 'Integration');
+  assert.equal(classifyCustomKind({ fit: 'Custom build', requirement: 'Figma brand design system components' }), 'Design System');
+  assert.equal(classifyCustomKind({ fit: 'Custom build', requirement: 'Multi-step legal approval workflow' }), 'Workflow');
+  assert.equal(classifyCustomKind({ fit: 'Out of the box', requirement: 'Anything' }), '');
 });

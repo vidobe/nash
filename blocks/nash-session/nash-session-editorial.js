@@ -7,7 +7,13 @@
  */
 
 import { assessmentScore } from '../../scripts/nash-scoring.js';
-import { ratingsWithoutEvidence, verdictForScore } from '../../scripts/nash-rubric.js';
+import {
+  classifyCustomKind,
+  classifyReqScope,
+  computeDealTriage,
+  ratingsWithoutEvidence,
+  verdictForScore,
+} from '../../scripts/nash-rubric.js';
 import { isCustomerShareableUrl } from '../../scripts/nash-assessment-contract.js';
 import { renderTeamHeaderHtml } from './nash-session-team.js';
 import { exportArchSpecSlide, renderArchDiagramHtml } from './nash-arch-diagram.js';
@@ -231,6 +237,7 @@ function renderHeroHtml(assessment, view) {
   const scoreVal = score === null ? '—' : String(score);
   const scoreSub = score === null ? 'UNSCORED' : '/100';
   const verdictMeta = score === null ? verdict : `${verdict} (${score}/100)`;
+  const triage = computeDealTriage(view);
 
   return `<section class="nash-ed-hero" aria-label="Qualification overview">
     <div class="nash-ed-hero__badge-row">
@@ -241,7 +248,10 @@ function renderHeroHtml(assessment, view) {
       <div class="nash-ed-hero__meta">
         <div class="nash-ed-hero__meta-item">
           <div class="nash-ed-hero__meta-label">Verdict</div>
-          <div class="nash-ed-hero__meta-val"><span class="nash-ed-hero__verdict-tag nash-ed-hero__verdict-tag--${tone}">${escapeHtml(verdictMeta)}</span></div>
+          <div class="nash-ed-hero__meta-val">
+            <span class="nash-ed-hero__verdict-tag nash-ed-hero__verdict-tag--${tone}">${escapeHtml(verdictMeta)}</span>
+            <span class="nash-ed-hero__posture-tag nash-ed-hero__posture-tag--${triage.posture.tone}" title="${escapeHtml(triage.posture.reason)}">${escapeHtml(triage.posture.shortLabel)} · ${escapeHtml(`${triage.confidence.evidenced}/${triage.confidence.total}`)} evidenced</span>
+          </div>
         </div>
         <div class="nash-ed-hero__meta-item">
           <div class="nash-ed-hero__meta-label">Recommended stack</div>
@@ -381,7 +391,67 @@ function renderSummaryTab(assessment, view) {
     return /[.!?]$/.test(t) ? t : `${t}.`;
   };
 
+  const triage = computeDealTriage(view);
+  const reqs = Array.isArray(view.requirements) ? view.requirements : [];
+  const cmsText = String(view.meta?.cms || '').trim();
+  const nextActionText = String(exec.nextAction || '').trim();
+  let scopeSnapshotHtml = '';
+  if (reqs.length > 0) {
+    const nativeCount = reqs.filter((r) => ['Out of the box', 'Configuration', 'Covered'].includes(r.fit || r.status)).length;
+    const customCount = reqs.filter((r) => ['Custom build', 'Partner or third party', 'Partially covered'].includes(r.fit || r.status)).length;
+    const gapCount = reqs.filter((r) => ['Not supported', 'Not covered'].includes(r.fit || r.status)).length;
+    const addOnCount = reqs.filter((r) => r.offer === 'Add-on').length;
+    scopeSnapshotHtml = `<div class="nash-ed-triage__pills">
+      <button type="button" class="nash-ed-triage__pill nash-ed-triage__pill--good" data-tab-jump="requirements">${nativeCount} OOTB/Config</button>
+      <button type="button" class="nash-ed-triage__pill nash-ed-triage__pill--warn" data-tab-jump="requirements">${customCount} Custom/3P</button>
+      ${gapCount ? `<button type="button" class="nash-ed-triage__pill nash-ed-triage__pill--risk" data-tab-jump="requirements">${gapCount} Gap</button>` : ''}
+      ${addOnCount ? `<button type="button" class="nash-ed-triage__pill nash-ed-triage__pill--accent" data-tab-jump="requirements">${addOnCount} Add-on</button>` : ''}
+    </div>`;
+  } else {
+    scopeSnapshotHtml = '<p class="nash-ed-triage__detail">Discovery / deck stage — no RFP requirement matrix attached yet.</p>';
+  }
+
+  const blockersHtml = triage.blockers.length
+    ? `<ul class="nash-ed-triage__blockers">${triage.blockers.slice(0, 3).map((b) => {
+      const targetTab = b.kind === 'must-gap' ? 'requirements' : 'scorecard';
+      return `<li><button type="button" class="nash-ed-link" data-tab-jump="${targetTab}">${escapeHtml(b.label)}</button></li>`;
+    }).join('')}${triage.blockers.length > 3 ? `<li class="nash-ed-triage__more">+${triage.blockers.length - 3} more</li>` : ''}</ul>`
+    : '<p class="nash-ed-triage__ok">0 hard blockers detected (no unsupported Musts or 1/5 dims).</p>';
+
+  const triageHtml = `
+    <section class="nash-ed-triage" id="ed-triage" aria-label="60-second deal triage">
+      <div class="nash-ed-triage__head">
+        <span class="nash-ed-kicker">60-Second Deal Triage</span>
+        <span class="nash-ed-triage__posture nash-ed-triage__posture--${triage.posture.tone}">${escapeHtml(triage.posture.label)}</span>
+      </div>
+      <div class="nash-ed-triage__grid">
+        <div class="nash-ed-triage__cell">
+          <div class="nash-ed-triage__label">Evidence confidence</div>
+          <div class="nash-ed-triage__val">
+            <strong>${escapeHtml(triage.confidence.level)}</strong>
+            <span>${triage.confidence.evidenced} of ${triage.confidence.total} weighted dims evidenced</span>
+          </div>
+          <button type="button" class="nash-ed-link nash-ed-triage__jump" data-tab-jump="scorecard">Inspect scorecard →</button>
+        </div>
+        <div class="nash-ed-triage__cell">
+          <div class="nash-ed-triage__label">Kill-switch &amp; hard blockers</div>
+          ${blockersHtml}
+        </div>
+        <div class="nash-ed-triage__cell">
+          <div class="nash-ed-triage__label">Current stack &amp; scope</div>
+          ${cmsText ? `<p class="nash-ed-triage__cms"><strong>Current:</strong> ${escapeHtml(cmsText)}</p>` : ''}
+          ${scopeSnapshotHtml}
+        </div>
+      </div>
+      ${nextActionText ? `<div class="nash-ed-triage__action">
+        <span class="nash-ed-triage__action-label">Next best action</span>
+        <span class="nash-ed-triage__action-text">${escapeHtml(nextActionText)}</span>
+      </div>` : ''}
+    </section>
+  `;
+
   const html = `
+    ${triageHtml}
     <section class="nash-ed-section" id="ed-rationale">
       <span class="nash-ed-kicker">Solution Rationale &middot; ${escapeHtml(verdict)}</span>
       <h2 class="nash-ed-h2">Why Adobe is the right solution</h2>
@@ -505,6 +575,7 @@ function renderSummaryTab(assessment, view) {
   `;
 
   const tree = [
+    { id: 'ed-triage', label: 'Deal triage' },
     { id: 'ed-rationale', label: 'Verdict & rationale' },
     ...(recommended.length ? [{ id: 'ed-stack', label: 'Why this stack', val: String(recommended.length) }] : []),
     ...(hasContext ? [{ id: 'ed-challenges', label: 'Objectives & challenges' }] : []),
@@ -936,14 +1007,29 @@ function renderReqSummaryHtml(reqs, counts, categories) {
   </div>`;
 }
 
+function offerTone(offer) {
+  const s = String(offer || '').toLowerCase();
+  if (s === 'included') return 'nash-ed-offer--included';
+  if (s === 'add-on') return 'nash-ed-offer--addon';
+  if (s === 'not included') return 'nash-ed-offer--excluded';
+  return 'nash-ed-offer--unknown';
+}
+
 function renderReqRowHtml(r) {
   const fit = r.fit || r.status || '';
+  const offer = String(r.offer || '').trim();
+  const scope = classifyReqScope(r);
+  const customKind = classifyCustomKind(r);
   const refs = (r.evidenceRefs || []).filter((e) => /^E\d+$/i.test(e));
-  const hay = `${r.id || ''} ${r.requirement || ''} ${r.response || ''} ${r.solution || ''}`.toLowerCase();
-  return `<tr data-req-fit="${escapeHtml(fit)}" data-req-search="${escapeHtml(hay)}">
+  const hay = `${r.id || ''} ${r.category || ''} ${r.requirement || ''} ${r.response || ''} ${r.solution || ''} ${offer} ${customKind}`.toLowerCase();
+  return `<tr data-req-fit="${escapeHtml(fit)}" data-req-offer="${escapeHtml(offer)}" data-req-scope="${escapeHtml(scope)}" data-req-custom="${escapeHtml(customKind)}" data-req-id="${escapeHtml(r.id || '')}" data-req-priority="${escapeHtml(r.priority || '')}" data-req-category="${escapeHtml(r.category || '')}" data-req-solution="${escapeHtml(r.solution || '')}" data-req-search="${escapeHtml(hay)}">
     <td><strong>${escapeHtml(r.id || '—')}</strong><small>${escapeHtml(r.priority || '')}</small></td>
     <td>${escapeHtml(r.requirement || '')}</td>
-    <td><span class="nash-ed-tag ${fitTone(fit)}">${escapeHtml(fit)}</span></td>
+    <td>
+      <span class="nash-ed-tag ${fitTone(fit)}">${escapeHtml(fit)}</span>
+      ${offer ? `<span class="nash-ed-offer ${offerTone(offer)}">${escapeHtml(offer)}</span>` : ''}
+      ${customKind ? `<span class="nash-ed-custom-kind">${escapeHtml(customKind)}</span>` : ''}
+    </td>
     <td>${escapeHtml(r.response || '')}
       ${r.caveat ? `<small>Caveat: ${escapeHtml(r.caveat)}</small>` : ''}
       ${refs.length ? `<small>${refButtons(refs, 'evidence')}</small>` : ''}
@@ -958,31 +1044,49 @@ function renderRequirementsTab(view) {
     acc[k] = (acc[k] || 0) + 1;
     return acc;
   }, {});
+  const scopeCounts = reqs.reduce((acc, r) => {
+    const s = classifyReqScope(r);
+    acc[s] = (acc[s] || 0) + 1;
+    return acc;
+  }, { product: 0, governance: 0 });
+  const addOnCount = reqs.filter((r) => r.offer === 'Add-on').length;
   const extraFits = Object.keys(counts).filter((k) => !FIT_FILTERS.includes(k));
   const filters = [...FIT_FILTERS, ...extraFits].filter((f) => f === 'all' || counts[f]);
   const categories = filters.filter((f) => f !== 'all');
+  const hasBothScopes = scopeCounts.product > 0 && scopeCounts.governance > 0;
 
   const html = `
     <section class="nash-ed-section" id="ed-req-matrix">
-      <span class="nash-ed-kicker">RFP / RFI Traceability</span>
-      <h2 class="nash-ed-h2">Requirements matrix (${reqs.length})</h2>
+      <div class="nash-ed-req-head-row">
+        <div>
+          <span class="nash-ed-kicker">RFP / RFI Traceability</span>
+          <h2 class="nash-ed-h2">Requirements matrix (${reqs.length})</h2>
+        </div>
+        ${reqs.length ? '<button type="button" class="nash-ed-req-export" id="reqExportCsv">Export CSV</button>' : ''}
+      </div>
       ${renderReqSummaryHtml(reqs, counts, categories)}
       <div class="nash-ed-req-controls">
+        ${hasBothScopes ? `<div class="nash-ed-req-scopes" role="group" aria-label="Requirement scope filter">
+          <button type="button" class="nash-ed-req-scope is-active" data-req-scope-filter="all" aria-pressed="true">All (${reqs.length})</button>
+          <button type="button" class="nash-ed-req-scope" data-req-scope-filter="product" aria-pressed="false">Product &amp; Tech (${scopeCounts.product})</button>
+          <button type="button" class="nash-ed-req-scope" data-req-scope-filter="governance" aria-pressed="false">Legal, Security &amp; SLA (${scopeCounts.governance})</button>
+        </div>` : ''}
         <div class="nash-ed-req-search-wrap">
           <span class="nash-ed-req-prompt" aria-hidden="true">&gt;</span>
-          <input type="search" class="nash-ed-req-search" id="reqSearchInput" placeholder="Filter ${reqs.length} requirements by ID, topic, or response…" aria-label="Filter requirements">
+          <input type="search" class="nash-ed-req-search" id="reqSearchInput" placeholder="Filter ${reqs.length} requirements by ID, topic, offer, or response…" aria-label="Filter requirements">
         </div>
         <div class="nash-ed-req-filters">
           ${filters.map((f) => {
     const label = f === 'all' ? `All (${reqs.length})` : `${f} (${counts[f] || 0})`;
     return `<button type="button" class="nash-ed-req-chip${f === 'all' ? ' is-active' : ''}" data-req-filter="${escapeHtml(f)}">${escapeHtml(label)}</button>`;
   }).join('')}
+          ${addOnCount ? `<button type="button" class="nash-ed-req-chip nash-ed-req-chip--addon" data-req-addon-filter aria-pressed="false">Add-on (${addOnCount})</button>` : ''}
           <span class="nash-ed-req-count" id="reqVisibleCount">${reqs.length} shown</span>
         </div>
       </div>
 
       <div class="nash-ed-table-wrap"><table class="nash-ed-table nash-ed-table--reqs">
-        <thead><tr><th>ID</th><th>Requirement</th><th>Fit</th><th>Assessment response</th></tr></thead>
+        <thead><tr><th>ID</th><th>Requirement</th><th>Fit &amp; Offer</th><th>Assessment response</th></tr></thead>
         <tbody id="reqTableBody">${reqs.map(renderReqRowHtml).join('')}</tbody>
       </table></div>
     </section>
@@ -1522,7 +1626,12 @@ export function wireEditorialReport(block, {
   const reqTbody = report.querySelector('#reqTableBody');
   const reqCountEl = report.querySelector('#reqVisibleCount');
   const reqFilterControls = [...report.querySelectorAll('[data-req-filter]')];
+  const reqScopeControls = [...report.querySelectorAll('[data-req-scope-filter]')];
+  const reqAddonBtn = report.querySelector('[data-req-addon-filter]');
+  const reqExportBtn = report.querySelector('#reqExportCsv');
   let activeReqFilter = 'all';
+  let activeReqScope = 'all';
+  let activeAddonOnly = false;
 
   const applyReqFilter = () => {
     if (!reqTbody) return;
@@ -1530,8 +1639,10 @@ export function wireEditorialReport(block, {
     let visible = 0;
     reqTbody.querySelectorAll('tr').forEach((row) => {
       const fitOk = activeReqFilter === 'all' || row.dataset.reqFit === activeReqFilter;
+      const scopeOk = activeReqScope === 'all' || row.dataset.reqScope === activeReqScope;
+      const addonOk = !activeAddonOnly || row.dataset.reqOffer === 'Add-on';
       const queryOk = !query || (row.dataset.reqSearch || '').includes(query);
-      const show = fitOk && queryOk;
+      const show = fitOk && scopeOk && addonOk && queryOk;
       row.hidden = !show;
       if (show) visible += 1;
     });
@@ -1541,6 +1652,15 @@ export function wireEditorialReport(block, {
       ctrl.classList.toggle('is-active', isActive);
       if (ctrl.hasAttribute('aria-pressed')) ctrl.setAttribute('aria-pressed', String(isActive));
     });
+    reqScopeControls.forEach((ctrl) => {
+      const isActive = (ctrl.dataset.reqScopeFilter || 'all') === activeReqScope;
+      ctrl.classList.toggle('is-active', isActive);
+      ctrl.setAttribute('aria-pressed', String(isActive));
+    });
+    if (reqAddonBtn) {
+      reqAddonBtn.classList.toggle('is-active', activeAddonOnly);
+      reqAddonBtn.setAttribute('aria-pressed', String(activeAddonOnly));
+    }
     const summaryEl = report.querySelector('.nash-ed-req-summary');
     summaryEl?.classList.toggle('has-filter', activeReqFilter !== 'all');
     updateScrollProgress();
@@ -1555,6 +1675,52 @@ export function wireEditorialReport(block, {
       applyReqFilter();
     }, { signal });
   });
+  reqScopeControls.forEach((ctrl) => {
+    ctrl.addEventListener('click', () => {
+      activeReqScope = ctrl.dataset.reqScopeFilter || 'all';
+      applyReqFilter();
+    }, { signal });
+  });
+  reqAddonBtn?.addEventListener('click', () => {
+    activeAddonOnly = !activeAddonOnly;
+    applyReqFilter();
+  }, { signal });
+  reqExportBtn?.addEventListener('click', () => {
+    if (!reqTbody) return;
+    const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const header = ['ID', 'Priority', 'Scope', 'Category', 'Requirement', 'Fit', 'Offer', 'Custom Type', 'Solution', 'Response'];
+    const lines = [header.map(csvCell).join(',')];
+    reqTbody.querySelectorAll('tr').forEach((row) => {
+      if (row.hidden) return;
+      const cells = row.querySelectorAll('td');
+      const reqText = cells[1]?.textContent?.trim() || '';
+      const respText = cells[3]?.textContent?.replace(/\s+/g, ' ').trim() || '';
+      lines.push([
+        row.dataset.reqId || '',
+        row.dataset.reqPriority || '',
+        row.dataset.reqScope === 'governance' ? 'Legal, Security & SLA' : 'Product & Tech',
+        row.dataset.reqCategory || '',
+        reqText,
+        row.dataset.reqFit || '',
+        row.dataset.reqOffer || '',
+        row.dataset.reqCustom || '',
+        row.dataset.reqSolution || '',
+        respText,
+      ].map(csvCell).join(','));
+    });
+    const companySlug = (report.querySelector('.nash-ed-hero__title')?.textContent || 'requirements')
+      .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'requirements';
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${companySlug}-requirements.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${lines.length - 1} requirements to CSV`);
+  }, { signal });
 
   // Keyboard shortcuts 1-7 and T (never while typing in inputs/textareas/contenteditable)
   document.addEventListener('keydown', (event) => {

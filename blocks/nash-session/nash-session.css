@@ -12616,6 +12616,322 @@ html[data-theme='dark'] .nash-session .nash-arch-row__body--band .nash-arch-card
   }
 }
 
+/* ── 60-Second Deal Triage Strip & Requirements Matrix Upgrades ─────────── */
+.nash-session .nash-ed-hero__posture-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  background: var(--ed-bg-elev);
+  color: var(--ed-ink-2);
+  border: 1px solid var(--ed-rule);
+}
+
+.nash-session .nash-ed-hero__posture-tag--good {
+  color: var(--ed-good, #2d7a47);
+  border-color: rgb(45 122 71 / 28%);
+}
+
+.nash-session .nash-ed-hero__posture-tag--warn {
+  color: var(--ed-warn, #a66a08);
+  border-color: rgb(166 106 8 / 32%);
+}
+
+.nash-session .nash-ed-hero__posture-tag--risk {
+  color: var(--ed-risk, #c93326);
+  border-color: rgb(201 51 38 / 35%);
+}
+
+.nash-session .nash-ed-triage {
+  margin: 0 0 28px;
+  padding: 18px 20px;
+  border: 1px solid var(--ed-rule);
+  border-radius: 10px;
+  background: var(--ed-bg-elev);
+}
+
+.nash-session .nash-ed-triage__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--ed-rule);
+}
+
+.nash-session .nash-ed-triage__head .nash-ed-kicker {
+  margin: 0;
+}
+
+.nash-session .nash-ed-triage__posture {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.nash-session .nash-ed-triage__posture--good {
+  background: rgb(45 122 71 / 12%);
+  color: var(--ed-good, #2d7a47);
+}
+
+.nash-session .nash-ed-triage__posture--warn {
+  background: rgb(166 106 8 / 14%);
+  color: var(--ed-warn, #a66a08);
+}
+
+.nash-session .nash-ed-triage__posture--risk {
+  background: rgb(201 51 38 / 14%);
+  color: var(--ed-risk, #c93326);
+}
+
+.nash-session .nash-ed-triage__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.nash-session .nash-ed-triage__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nash-session .nash-ed-triage__label {
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ed-ink-4);
+}
+
+.nash-session .nash-ed-triage__val {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--ed-ink-2);
+}
+
+.nash-session .nash-ed-triage__val strong {
+  font-size: 15px;
+  color: var(--ed-ink);
+}
+
+.nash-session .nash-ed-triage__jump {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.nash-session .nash-ed-triage__ok {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ed-good, #2d7a47);
+}
+
+.nash-session .nash-ed-triage__blockers {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ed-risk, #c93326);
+}
+
+.nash-session .nash-ed-triage__blockers .nash-ed-link {
+  text-align: left;
+  color: var(--ed-risk, #c93326);
+}
+
+.nash-session .nash-ed-triage__more {
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  color: var(--ed-ink-4);
+  list-style: none;
+}
+
+.nash-session .nash-ed-triage__cms,
+.nash-session .nash-ed-triage__detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ed-ink-2);
+}
+
+.nash-session .nash-ed-triage__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.nash-session .nash-ed-triage__pill {
+  padding: 3px 8px;
+  border: 1px solid var(--ed-rule);
+  border-radius: 5px;
+  background: transparent;
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  color: var(--ed-ink-2);
+}
+
+.nash-session .nash-ed-triage__pill--good {
+  color: var(--ed-good, #2d7a47);
+  border-color: rgb(45 122 71 / 30%);
+}
+
+.nash-session .nash-ed-triage__pill--warn {
+  color: var(--ed-warn, #a66a08);
+  border-color: rgb(166 106 8 / 32%);
+}
+
+.nash-session .nash-ed-triage__pill--risk {
+  color: var(--ed-risk, #c93326);
+  border-color: rgb(201 51 38 / 35%);
+}
+
+.nash-session .nash-ed-triage__pill--accent {
+  color: var(--ed-accent);
+  border-color: rgb(235 16 0 / 32%);
+}
+
+.nash-session .nash-ed-triage__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ed-rule);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ed-ink);
+}
+
+.nash-session .nash-ed-triage__action-label {
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ed-accent);
+  flex-shrink: 0;
+}
+
+.nash-session .nash-ed-req-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nash-session .nash-ed-req-export {
+  padding: 6px 12px;
+  border: 1px solid var(--ed-rule);
+  border-radius: 6px;
+  background: var(--ed-bg-elev);
+  color: var(--ed-ink-2);
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.nash-session .nash-ed-req-export:hover {
+  border-color: var(--ed-accent);
+  color: var(--ed-ink);
+}
+
+.nash-session .nash-ed-req-scopes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--ed-rule);
+  border-radius: 7px;
+  background: var(--ed-bg-elev);
+  margin-bottom: 10px;
+}
+
+.nash-session .nash-ed-req-scope {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ed-ink-3);
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.nash-session .nash-ed-req-scope.is-active {
+  background: var(--ed-accent-soft);
+  color: var(--ed-ink);
+}
+
+.nash-session .nash-ed-offer,
+.nash-session .nash-ed-custom-kind {
+  display: inline-block;
+  margin-top: 4px;
+  margin-right: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--ed-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.nash-session .nash-ed-offer--included {
+  background: rgb(45 122 71 / 10%);
+  color: var(--ed-good, #2d7a47);
+}
+
+.nash-session .nash-ed-offer--addon {
+  background: rgb(235 16 0 / 10%);
+  color: var(--ed-accent);
+  font-weight: 600;
+}
+
+.nash-session .nash-ed-offer--excluded {
+  background: rgb(201 51 38 / 12%);
+  color: var(--ed-risk, #c93326);
+}
+
+.nash-session .nash-ed-offer--unknown {
+  background: var(--ed-bg-elev);
+  color: var(--ed-ink-4);
+}
+
+.nash-session .nash-ed-custom-kind {
+  border: 1px solid var(--ed-rule);
+  color: var(--ed-ink-3);
+}
+
+@media (width <= 820px) {
+  .nash-session .nash-ed-triage__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 
 
