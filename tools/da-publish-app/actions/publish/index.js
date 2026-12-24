@@ -32,6 +32,63 @@ function esc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function unesc(s) {
+  return String(s || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&');
+}
+
+function stripTags(s) {
+  return unesc(String(s || '').replace(/<[^>]+>/g, '')).trim();
+}
+
+function parseFeedbackDoc(html, slug, lastModified) {
+  const src = String(html || '');
+  const metaVal = (key) => {
+    const re = new RegExp(
+      `<div>\\s*(?:<p>)?\\s*${key}\\s*(?:</p>)?\\s*</div>\\s*<div>\\s*([\\s\\S]*?)\\s*</div>`,
+      'i',
+    );
+    const m = src.match(re);
+    return m ? stripTags(m[1]) : '';
+  };
+
+  let email = metaVal('email');
+  if (!email) {
+    const m = src.match(/<strong>\s*From:\s*<\/strong>\s*([^<]+)/i);
+    if (m) email = stripTags(m[1]);
+  }
+
+  let date = metaVal('date');
+  if (!date && lastModified) {
+    const d = new Date(Number(lastModified));
+    if (!Number.isNaN(d.getTime())) date = d.toISOString();
+  }
+
+  let comment = '';
+  const bq = src.match(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/i);
+  if (bq) {
+    comment = unesc(
+      bq[1]
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+        .replace(/<[^>]+>/g, ''),
+    ).trim();
+  }
+
+  return {
+    slug,
+    email: email || 'anonymous',
+    date: date || '',
+    comment,
+    lastModified: Number(lastModified || 0),
+  };
+}
+
 let cachedToken = null;
 
 async function serviceToken(params) {
@@ -133,6 +190,69 @@ async function main(params) {
       const w = await fetch(summaryUrl, { method: 'PUT', headers: daHdr, body: fd });
       if (!w.ok) return reply(502, { error: `Activity write failed (${w.status})`, detail: await w.text() });
       return reply(200, { ok: true });
+    }
+
+    // Admin-only feedback inbox: list/read or delete private DA docs under /feedback/.
+    if (params.feedback === 'read' || params.feedback === 'delete') {
+      const adminEmail = (params.ADMIN_EMAIL || 'vgabriel@adobe.com').toLowerCase();
+      if (user.toLowerCase() !== adminEmail) return reply(403, { error: 'Admins only.' });
+      const token = await serviceToken(params);
+      const org = params.ORG;
+      const repo = params.REPO;
+      const daHdr = { Authorization: `Bearer ${token}` };
+
+      if (params.feedback === 'delete') {
+        const fbSlug = String(params.slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80);
+        if (!fbSlug) return reply(400, { error: 'Missing or invalid feedback slug.' });
+        const delRes = await fetch(
+          `https://admin.da.live/source/${org}/${repo}/feedback/${fbSlug}.html`,
+          { method: 'DELETE', headers: daHdr },
+        );
+        if (!delRes.ok && delRes.status !== 404) {
+          return reply(502, { error: `Feedback delete failed (${delRes.status})`, detail: await delRes.text() });
+        }
+        return reply(200, { ok: true, deleted: fbSlug });
+      }
+
+      const listRes = await fetch(`https://admin.da.live/list/${org}/${repo}/feedback`, { headers: daHdr });
+      if (listRes.status === 404) return reply(200, { ok: true, items: [] });
+      if (!listRes.ok) {
+        return reply(502, { error: `Feedback list failed (${listRes.status})`, detail: await listRes.text() });
+      }
+      let entries = [];
+      try { entries = await listRes.json(); } catch { entries = []; }
+      const htmlEntries = (Array.isArray(entries) ? entries : [])
+        .filter((e) => e && (e.ext === 'html' || String(e.path || '').endsWith('.html')));
+
+      const items = [];
+      const batchSize = 8;
+      for (let i = 0; i < htmlEntries.length; i += batchSize) {
+        const slice = htmlEntries.slice(i, i + batchSize);
+        // eslint-disable-next-line no-await-in-loop
+        const batch = await Promise.all(slice.map(async (entry) => {
+          const name = String(entry.name || '').replace(/\.html$/i, '');
+          if (!name) return null;
+          try {
+            const srcRes = await fetch(
+              `https://admin.da.live/source/${org}/${repo}/feedback/${encodeURIComponent(name)}.html`,
+              { headers: daHdr },
+            );
+            if (!srcRes.ok) return null;
+            const srcHtml = await srcRes.text();
+            return parseFeedbackDoc(srcHtml, name, entry.lastModified);
+          } catch {
+            return null;
+          }
+        }));
+        batch.filter(Boolean).forEach((item) => items.push(item));
+      }
+
+      items.sort((a, b) => {
+        const ta = a.date ? new Date(a.date).getTime() : a.lastModified;
+        const tb = b.date ? new Date(b.date).getTime() : b.lastModified;
+        return (tb || 0) - (ta || 0);
+      });
+      return reply(200, { ok: true, items });
     }
 
     // Opportunity team rosters + Okta-verified Nash colleague directory.

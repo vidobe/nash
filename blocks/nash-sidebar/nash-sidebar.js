@@ -533,7 +533,7 @@ function renderNav(block, reportCount) {
         ${(u.email || '').toLowerCase() === 'vgabriel@adobe.com' ? `
           <a class="nash-sidebar-menuitem" href="/admin" role="menuitem">
             ${ICONS.activity}
-            Usage
+            Usage &amp; Feedback
           </a>
         ` : ''}
         <div class="nash-sidebar-feedback">

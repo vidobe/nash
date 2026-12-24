@@ -36,7 +36,6 @@ function buildFeedbackDoc({ comment, email, when }) {
  * @param {{ comment:string, email?:string }} input
  * @returns {Promise<{ ok:boolean, path:string }>}
  */
-// eslint-disable-next-line import/prefer-default-export
 export async function submitFeedback({ comment, email = '' }) {
   const text = (comment || '').trim();
   if (!text) throw new Error('Please enter a comment.');
@@ -60,6 +59,50 @@ export async function submitFeedback({ comment, email = '' }) {
     let detail = '';
     try { detail = (await res.json()).error || ''; } catch { detail = await res.text().catch(() => ''); }
     throw new Error(`Couldn’t send feedback (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+  return res.json();
+}
+
+/**
+ * Admin-only: fetch all user feedback messages stored privately under /feedback/.
+ * @returns {Promise<Array<{
+ *   slug:string, email:string, date:string, comment:string, lastModified:number
+ * }>>}
+ */
+export async function fetchFeedback() {
+  const token = await ensureFreshToken();
+  if (!token) throw new Error('Sign in to Nash first.');
+  const res = await fetch(PUBLISH_ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedback: 'read' }),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).error || ''; } catch { detail = await res.text().catch(() => ''); }
+    throw new Error(`Couldn’t load feedback (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+  const data = await res.json();
+  return Array.isArray(data?.items) ? data.items : [];
+}
+
+/**
+ * Admin-only: delete a feedback document from DA by slug.
+ * @param {string} slug
+ * @returns {Promise<{ ok:boolean, deleted:string }>}
+ */
+export async function deleteFeedback(slug) {
+  const token = await ensureFreshToken();
+  if (!token) throw new Error('Sign in to Nash first.');
+  const res = await fetch(PUBLISH_ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feedback: 'delete', slug }),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.json()).error || ''; } catch { detail = await res.text().catch(() => ''); }
+    throw new Error(`Couldn’t delete feedback (${res.status})${detail ? `: ${detail}` : ''}`);
   }
   return res.json();
 }
