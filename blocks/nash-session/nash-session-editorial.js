@@ -162,8 +162,7 @@ function renderCompletenessNote(assessment, view, score) {
     || (Array.isArray(view.dimensions) && view.dimensions.length > 0);
   const hasUseCases = Array.isArray(view.useCases) && view.useCases.length > 0;
   const hasRequirements = Array.isArray(view.requirements) && view.requirements.length > 0;
-  const hasGates = (Array.isArray(view.decision?.gates) && view.decision.gates.length > 0)
-    || (Array.isArray(view.gates) && view.gates.length > 0);
+  const hasGates = Array.isArray(view.verificationGates) && view.verificationGates.length > 0;
 
   if (!hasVerdict) missing.push('stored verdict');
   if (score === null) missing.push('fit score');
